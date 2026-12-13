@@ -1,0 +1,2592 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>時空紊流 (Spacetime Turbulence) — Win95 像素線上版</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    /* =========================================================================
+       1. WIN95 + PIXEL ART + RETRO DARK-GREEN OS DESIGN TOKENS
+       ========================================================================= */
+    :root {
+      /* 老電腦墨綠色主視覺 */
+      --os-bg: #0b3d33;
+      --os-bg-dark: #082d26;
+      --os-title-start: #0a4f42;
+      --os-title-end: #136b59;
+      --win-chrome: #c0c0c0;
+      --win-chrome-light: #dfdfdf;
+      --win-chrome-dark: #808080;
+      --win-border-hi: #ffffff;
+      --win-border-lo: #000000;
+      --term-bg: #071f1a;
+      --term-text: #4dff91;
+
+      /* 未來組：亮橘色 */
+      --future-main: #ff6a00;
+      --future-light: #ff9838;
+      --future-dark: #9e3b00;
+      --future-bg-soft: #ffe3cc;
+
+      /* 過去組：深藍色 */
+      --past-main: #002b80;
+      --past-light: #2e5ec9;
+      --past-dark: #001440;
+      --past-text: #d6e6ff;
+
+      /* 時空裂痕：紫色 */
+      --rift-bg-1: #4a148c;
+      --rift-bg-2: #6a1b9a;
+      --rift-neon: #d500f9;
+      --rift-text: #f3e5f5;
+    }
+
+    * {
+      box-sizing: border-box;
+      border-radius: 0px !important;
+      font-family: "DotGothic16", "Microsoft JhengHei", monospace;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-pixel-num {
+      font-family: "Press Start 2P", "DotGothic16", monospace;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      background-color: var(--os-bg);
+      background-image:
+        linear-gradient(rgba(77, 255, 145, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(77, 255, 145, 0.04) 1px, transparent 1px);
+      background-size: 16px 16px;
+      color: #111111;
+    }
+
+    /* Subtle CRT Scanline Overlay */
+    body.crt-on::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.06) 0px,
+        rgba(0, 0, 0, 0.06) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+    }
+
+    /* Win95 3D Bevels */
+    .w95-win {
+      background: var(--win-chrome);
+      border-top: 2px solid var(--win-border-hi);
+      border-left: 2px solid var(--win-border-hi);
+      border-right: 2px solid var(--win-border-lo);
+      border-bottom: 2px solid var(--win-border-lo);
+      box-shadow: inset 1px 1px 0 var(--win-chrome-light), inset -1px -1px 0 var(--win-chrome-dark), 3px 3px 0 rgba(0,0,0,0.45);
+    }
+
+    .w95-sunken {
+      background: #e6ebe8;
+      border-top: 2px solid var(--win-chrome-dark);
+      border-left: 2px solid var(--win-chrome-dark);
+      border-right: 2px solid var(--win-border-hi);
+      border-bottom: 2px solid var(--win-border-hi);
+      box-shadow: inset 1px 1px 0 var(--win-border-lo);
+    }
+
+    .w95-term {
+      background: var(--term-bg);
+      color: var(--term-text);
+      border-top: 2px solid var(--win-chrome-dark);
+      border-left: 2px solid var(--win-chrome-dark);
+      border-right: 2px solid var(--win-border-hi);
+      border-bottom: 2px solid var(--win-border-hi);
+      box-shadow: inset 1px 1px 0 #000000;
+    }
+
+    .w95-title {
+      background: linear-gradient(90deg, var(--os-title-start) 0%, var(--os-title-end) 100%);
+      color: #ffffff;
+      padding: 4px 8px;
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      user-select: none;
+    }
+
+    .w95-title-future {
+      background: linear-gradient(90deg, var(--future-main) 0%, var(--future-dark) 100%);
+      color: #ffffff;
+    }
+
+    .w95-title-past {
+      background: linear-gradient(90deg, var(--past-main) 0%, var(--past-dark) 100%);
+      color: #ffffff;
+    }
+
+    /* Win95 Buttons */
+    .w95-btn {
+      background: var(--win-chrome);
+      color: #000000;
+      border-top: 2px solid var(--win-border-hi);
+      border-left: 2px solid var(--win-border-hi);
+      border-right: 2px solid var(--win-border-lo);
+      border-bottom: 2px solid var(--win-border-lo);
+      box-shadow: inset -1px -1px 0 var(--win-chrome-dark);
+      padding: 6px 10px;
+      min-height: 36px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      user-select: none;
+    }
+    .w95-btn:hover:not(:disabled) { background: #d0d0d0; }
+    .w95-btn:active:not(:disabled), .w95-btn.active {
+      border-top: 2px solid var(--win-border-lo);
+      border-left: 2px solid var(--win-border-lo);
+      border-right: 2px solid var(--win-border-hi);
+      border-bottom: 2px solid var(--win-border-hi);
+      box-shadow: inset 1px 1px 0 var(--win-chrome-dark);
+      padding: 7px 9px 5px 11px;
+    }
+    .w95-btn:disabled {
+      color: #777777;
+      cursor: not-allowed;
+      opacity: 0.65;
+    }
+
+    .w95-btn-green {
+      background: #136b59;
+      color: #ffffff;
+      border-top: 2px solid #4dff91;
+      border-left: 2px solid #4dff91;
+      border-right: 2px solid #041c17;
+      border-bottom: 2px solid #041c17;
+    }
+    .w95-btn-green:hover:not(:disabled) { background: #19856f; }
+
+    .w95-btn-future {
+      background: var(--future-main);
+      color: #000000;
+      border-top: 2px solid var(--future-light);
+      border-left: 2px solid var(--future-light);
+      border-right: 2px solid var(--future-dark);
+      border-bottom: 2px solid var(--future-dark);
+    }
+    .w95-btn-future:hover:not(:disabled) { background: var(--future-light); }
+
+    .w95-btn-past {
+      background: var(--past-main);
+      color: #ffffff;
+      border-top: 2px solid var(--past-light);
+      border-left: 2px solid var(--past-light);
+      border-right: 2px solid var(--past-dark);
+      border-bottom: 2px solid var(--past-dark);
+    }
+    .w95-btn-past:hover:not(:disabled) { background: var(--past-light); }
+
+    .w95-input {
+      background: #ffffff;
+      color: #000000;
+      border-top: 2px solid var(--win-chrome-dark);
+      border-left: 2px solid var(--win-chrome-dark);
+      border-right: 2px solid var(--win-border-hi);
+      border-bottom: 2px solid var(--win-border-hi);
+      padding: 6px 8px;
+      font-size: 14px;
+      outline: none;
+    }
+    .w95-input:focus { background: #f4fff8; }
+
+    /* =========================================================================
+       2. VERTICAL 13-SLOT WIN95 PIXEL MAP & PURPLE CRACKED RIFTS
+       ========================================================================= */
+    .map-track-row {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      margin-bottom: 3px;
+    }
+
+    .map-slot-num {
+      width: 34px;
+      flex-shrink: 0;
+      background: #071f1a;
+      color: #4dff91;
+      border-top: 2px solid #000000;
+      border-left: 2px solid #000000;
+      border-right: 2px solid #808080;
+      border-bottom: 2px solid #808080;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "Press Start 2P", monospace;
+      font-size: 10px;
+    }
+
+    .map-slot-body {
+      position: relative;
+      flex: 1;
+      min-height: 44px;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px;
+      overflow: hidden;
+      background-color: #cfd8d3;
+      background-image:
+        linear-gradient(rgba(0,0,0,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,0,0,0.04) 1px, transparent 1px);
+      background-size: 8px 8px;
+      border-top: 2px solid var(--win-chrome-dark);
+      border-left: 2px solid var(--win-chrome-dark);
+      border-right: 2px solid var(--win-border-hi);
+      border-bottom: 2px solid var(--win-border-hi);
+    }
+
+    .map-slot-body.slot-future-sing {
+      background-color: var(--future-main);
+      color: #000000;
+      border-top: 2px solid var(--future-light);
+      border-left: 2px solid var(--future-light);
+      border-right: 2px solid var(--future-dark);
+      border-bottom: 2px solid var(--future-dark);
+    }
+
+    .map-slot-body.slot-future-start {
+      background-color: var(--future-light);
+      color: #000000;
+      border-top: 2px solid #ffd2a6;
+      border-left: 2px solid #ffd2a6;
+      border-right: 2px solid var(--future-dark);
+      border-bottom: 2px solid var(--future-dark);
+    }
+
+    .map-slot-body.slot-past-start {
+      background-color: var(--past-light);
+      color: #ffffff;
+      border-top: 2px solid #7aa3ff;
+      border-left: 2px solid #7aa3ff;
+      border-right: 2px solid var(--past-dark);
+      border-bottom: 2px solid var(--past-dark);
+    }
+
+    .map-slot-body.slot-past-sing {
+      background-color: var(--past-main);
+      color: #ffffff;
+      border-top: 2px solid var(--past-light);
+      border-left: 2px solid var(--past-light);
+      border-right: 2px solid var(--past-dark);
+      border-bottom: 2px solid var(--past-dark);
+    }
+
+    /* 紫色時空裂痕樣式 */
+    @keyframes riftGlow {
+      0%, 100% { box-shadow: inset 0 0 8px #d500f9, 0 0 6px rgba(213, 0, 249, 0.55); }
+      50%      { box-shadow: inset 0 0 14px #ea80fc, 0 0 12px rgba(213, 0, 249, 0.95); }
+    }
+
+    .map-slot-body.slot-rift {
+      background: repeating-linear-gradient(
+        135deg,
+        #4a148c 0px,
+        #4a148c 10px,
+        #6a1b9a 10px,
+        #6a1b9a 20px
+      ) !important;
+      color: var(--rift-text) !important;
+      border: 2px solid var(--rift-neon) !important;
+      animation: riftGlow 2s infinite ease-in-out;
+    }
+
+    .rift-chain-link {
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      transform: translateX(-50%);
+      width: 24px;
+      height: 8px;
+      background: var(--rift-neon);
+      border-left: 2px solid #ffffff;
+      border-right: 2px solid #ffffff;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    /* 導彈瞄準高亮 */
+    @keyframes reticlePulse {
+      0%, 100% { outline: 3px dashed #ffea00; }
+      50%      { outline: 3px dashed #ff1744; }
+    }
+    .map-slot-body.missile-target {
+      cursor: pointer;
+      outline-offset: -3px;
+      animation: reticlePulse 0.7s infinite;
+    }
+
+    /* 4字棋子徽章 */
+    .pawn-chip {
+      position: relative;
+      z-index: 5;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 5px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.1;
+      white-space: nowrap;
+      box-shadow: 2px 2px 0 rgba(0,0,0,0.5);
+    }
+    .pawn-future-doc {
+      background: var(--future-main);
+      color: #000000;
+      border-top: 2px solid #ffd2a6;
+      border-left: 2px solid #ffd2a6;
+      border-right: 2px solid var(--future-dark);
+      border-bottom: 2px solid var(--future-dark);
+    }
+    .pawn-future-ast {
+      background: repeating-linear-gradient(90deg, #ff9838 0px, #ff9838 6px, #ffb366 6px, #ffb366 12px);
+      color: #000000;
+      border-top: 2px solid #ffffff;
+      border-left: 2px solid #ffffff;
+      border-right: 2px solid var(--future-dark);
+      border-bottom: 2px solid var(--future-dark);
+    }
+    .pawn-past-doc {
+      background: var(--past-main);
+      color: #ffffff;
+      border-top: 2px solid #7aa3ff;
+      border-left: 2px solid #7aa3ff;
+      border-right: 2px solid var(--past-dark);
+      border-bottom: 2px solid var(--past-dark);
+    }
+    .pawn-past-ast {
+      background: repeating-linear-gradient(90deg, #2e5ec9 0px, #2e5ec9 6px, #1d46a3 6px, #1d46a3 12px);
+      color: #ffffff;
+      border-top: 2px solid #d6e6ff;
+      border-left: 2px solid #d6e6ff;
+      border-right: 2px solid var(--past-dark);
+      border-bottom: 2px solid var(--past-dark);
+    }
+
+    /* =========================================================================
+       3. CARDS, CARD BACK & PIXEL ANIMATIONS
+       ========================================================================= */
+    .card-back-pixel {
+      background-color: #0b3d33;
+      background-image:
+        repeating-linear-gradient(45deg, #136b59 0px, #136b59 4px, #071f1a 4px, #071f1a 8px);
+      color: #4dff91;
+      border: 2px solid #000000;
+      box-shadow: inset 1px 1px 0 #4dff91;
+    }
+
+    @keyframes pixelCardFlipIn {
+      0%   { opacity: 0; transform: translateY(-18px) scale(0.7) rotateY(90deg); }
+      60%  { opacity: 1; transform: translateY(2px) scale(1.06) rotateY(0deg); }
+      100% { opacity: 1; transform: translateY(0) scale(1) rotateY(0deg); }
+    }
+    .anim-card-in {
+      animation: pixelCardFlipIn 0.55s steps(8, end);
+    }
+
+    @keyframes shopRefillSlide {
+      0%   { opacity: 0; transform: translateY(-22px) scale(0.85); background: #fff176; }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .anim-shop-refill {
+      animation: shopRefillSlide 0.55s steps(7, end);
+    }
+
+    @keyframes bannerPop {
+      0%   { opacity: 0; transform: translate(-50%, -40%) scale(0.7); }
+      18%  { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+      82%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -65%) scale(0.9); }
+    }
+    .card-banner-overlay {
+      position: fixed;
+      top: 46%;
+      left: 50%;
+      z-index: 260;
+      pointer-events: none;
+      animation: bannerPop 1.5s ease-out forwards;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50%      { transform: scale(1.35); opacity: 0.55; }
+    }
+    .tab-alert-dot {
+      width: 8px;
+      height: 8px;
+      background: #ff3d00;
+      border: 1px solid #ffffff;
+      display: inline-block;
+      animation: pulseDot 0.9s infinite;
+    }
+
+    /* =========================================================================
+       4. RESPONSIVE LAYOUT (DESKTOP >= 960px vs MOBILE < 960px)
+       ========================================================================= */
+    .desktop-layout {
+      display: none;
+    }
+    .mobile-layout {
+      display: block;
+      padding-bottom: 62px;
+    }
+    .mobile-taskbar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 54px;
+      background: var(--win-chrome);
+      border-top: 2px solid var(--win-border-hi);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 3px;
+      padding: 4px;
+      z-index: 80;
+    }
+    .desktop-taskbar {
+      display: none;
+    }
+
+    @media (min-width: 960px) {
+      .desktop-layout {
+        display: grid;
+        grid-template-columns: 300px minmax(420px, 1fr) 330px;
+        gap: 10px;
+        align-items: start;
+        padding-bottom: 48px;
+      }
+      .mobile-layout, .mobile-taskbar {
+        display: none !important;
+      }
+      .desktop-taskbar {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 40px;
+        background: var(--win-chrome);
+        border-top: 2px solid var(--win-border-hi);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 8px;
+        z-index: 80;
+      }
+    }
+
+    /* Utility helpers */
+    .flex { display: flex; }
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .justify-center { justify-content: center; }
+    .gap-1 { gap: 4px; }
+    .gap-2 { gap: 8px; }
+    .gap-3 { gap: 12px; }
+    .w-full { width: 100%; }
+    .p-2 { padding: 8px; }
+    .p-3 { padding: 12px; }
+    .mt-2 { margin-top: 8px; }
+    .mb-2 { margin-bottom: 8px; }
+    .text-xs { font-size: 12px; }
+    .text-sm { font-size: 14px; }
+    .text-base { font-size: 16px; }
+    .font-bold { font-weight: 700; }
+    .text-center { text-align: center; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    @media (max-width: 640px) {
+      .grid-4-resp { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    }
+    @media (min-width: 641px) {
+      .grid-4-resp { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    }
+  </style>
+</head>
+<body class="crt-on">
+
+  <!-- Toast 通知容器 (絕不使用 alert) -->
+  <div id="toast-root" style="position:fixed; top:10px; right:10px; z-index:300; display:flex; flex-direction:column; gap:6px; max-width:320px; pointer-events:none;"></div>
+
+  <!-- 抽卡 / 補牌浮動橫幅容器 -->
+  <div id="banner-root"></div>
+
+  <!-- 主畫面容器 -->
+  <div id="app" style="max-width:1460px; margin:0 auto; padding:8px;"></div>
+
+  <!-- 彈出視窗容器 (棄牌 / 規則 / 勝利結算) -->
+  <div id="modal-root"></div>
+
+  <!-- 獨立持久的 Win95 轉盤動畫視窗 (避免 DOM 重繪打斷 requestAnimationFrame) -->
+  <div id="wheel-modal-backdrop" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.72); z-index:220; align-items:center; justify-content:center; padding:12px;">
+    <div class="w95-win" style="width:100%; max-width:360px;">
+      <div class="w95-title">
+        <span id="wheel-modal-title">🎡 時空轉盤旋轉中...</span>
+        <button class="w95-btn" style="min-height:22px; padding:0 6px; font-size:11px;" onclick="window._closeWheelModal()">×</button>
+      </div>
+      <div class="p-3 flex flex-col items-center gap-2">
+        <div id="wheel-modal-svg-host" style="position:relative; width:230px; height:230px; display:flex; align-items:center; justify-content:center;"></div>
+        <div id="wheel-modal-tick-readout" class="w95-term w-full text-center p-2 font-pixel-num" style="font-size:11px;">
+          TICK: -- | Q-
+        </div>
+        <div id="wheel-modal-result" class="w95-sunken w-full p-2 text-center text-sm font-bold" style="min-height:44px;">
+          旋轉中...
+        </div>
+        <button id="wheel-modal-ok-btn" class="w95-btn w95-btn-green w-full" onclick="window._closeWheelModal()">
+          ✅ 確定 (CLOSE)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 桌面版底部 Win95 工作列 -->
+  <div class="desktop-taskbar" id="desktop-taskbar"></div>
+
+  <!-- 手機版底部 4 分頁 Win95 工作列 -->
+  <div class="mobile-taskbar" id="mobile-taskbar" style="display:none;"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. PRE-FILLED FIREBASE CONFIG (可直接上傳 GitHub Pages)
+    // =========================================================================
+    const MANUAL_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAGDQ_1UMsUMaUoaccbW00JDt_w_CgwD3E",
+      authDomain: "spacetime-turbulence.firebaseapp.com",
+      projectId: "spacetime-turbulence",
+      storageBucket: "spacetime-turbulence.firebasestorage.app",
+      messagingSenderId: "517968320798",
+      appId: "1:517968320798:web:d73e8ab394737c5c22510f"
+    };
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let isOnlineReady = false;
+    let isLocalFallback = false;
+
+    // =========================================================================
+    // 2. GAME CONSTANTS & DEFAULT V1 BALANCE CONFIG
+    // =========================================================================
+    function getDefaultV1Config() {
+      return {
+        discardReward: 10,
+        rebelChance: 10,
+        egoismMoney: 200,
+        egoismRounds: 3,
+        destroyRiftCount: 5,
+        blackholeMult: 4,
+        riftChainCap: 3,
+        riftCalcMode: "strict", // "strict": 1格+1, 2格+2, 3格+3 (上限+3) | "pdf_example": 2格=2油, 3格=3油
+        cards: {
+          explore:     { name: "探勘",     price: 20, count: 10, gain: 30, desc: "獲得資金。停在時空裂痕上無法使用。" },
+          wormhole:    { name: "迷你蟲洞", price: 50, count: 3,  desc: "助手傳送至博士格並直接結束回合（本輪若已移動過則不可用）。" },
+          missile:     { name: "時空導彈", price: 50, count: 10, knockback: 2, desc: "攻擊任一格(1~13)：敵棋朝目標反方向炸退；空格或己方格產生時空裂痕。" },
+          gravity:     { name: "引力波",   price: 30, count: 5,  desc: "本輪時空紊亂滾動格數倍率 +1x（可疊加至 2x, 3x, 4x...）。" },
+          orangeBull:  { name: "橘牛",     price: 30, count: 5,  desc: "下一回合助手行動時，可多使用 1 張策略卡。" },
+          efficiency:  { name: "高效能源", price: 20, count: 5,  desc: "我方本輪移出時空裂痕格時，無需額外花費燃料。" },
+          hello:       { name: "你好β",     price: 20, count: 5,  desc: "雙方助手隨機交換彼此 1 張策略卡。" },
+          reconstruct: { name: "重構",     price: 20, count: 5,  desc: "修復我方博士所在時空格的所有異常狀態。" },
+          futureLoan:  { name: "未來期貸", price: 20, count: 5,  steal: 40, desc: "偷取敵方助手的資金。" },
+          lightShield: { name: "光盾",     price: 20, count: 2,  desc: "啟動後保留於手牌中（佔手牌上限5），免疫敵方直接作用策略卡。" }
+        }
+      };
+    }
+
+    // 4字棋子名稱與樣式定義
+    const ROLE_META = {
+      future_doc: { id: "future_doc", team: "future", type: "doc", label: "未來博士", chipClass: "pawn-future-doc" },
+      future_ast: { id: "future_ast", team: "future", type: "ast", label: "未來助手", chipClass: "pawn-future-ast" },
+      past_doc:   { id: "past_doc",   team: "past",   type: "doc", label: "過去博士", chipClass: "pawn-past-doc" },
+      past_ast:   { id: "past_ast",   team: "past",   type: "ast", label: "過去助手", chipClass: "pawn-past-ast" }
+    };
+
+    const OBJECTIVES = {
+      seek:    { id: "seek",    name: "尋求方法", desc: "博士與助手同時位於己方特異點時，同回合使用兩次「探勘」（v1：該次不獲資金）。" },
+      erase:   { id: "erase",   name: "抹除可能", desc: "博士與助手同時位於己方特異點時，使用「時空導彈」打擊己方特異點。" },
+      restore: { id: "restore", name: "人理修復", desc: "開局己方特異點帶有時空裂痕；博士位於己方特異點時使用「重構」。（返回時若特異點再遭裂痕需折返清理）" },
+      touch:   { id: "touch",   name: "觸碰",     desc: "助手位於己方特異點時，使用「你好β」策略卡。" }
+    };
+
+    const REBEL_OBJECTIVES = {
+      destroy:   { id: "destroy",   name: "摧毀時空", desc: "讓場上連續串聯達標數量的「時空裂痕」格子。" },
+      blackhole: { id: "blackhole", name: "黑洞做成", desc: "讓單輪的「引力波」紊亂倍率達到指定倍數。" },
+      egoism:    { id: "egoism",    name: "利己主義", desc: "手上持有達標資金並連續維持指定回合數。" }
+    };
+
+    // Pixel SVG Icons (crispEdges)
+    const PIXEL_ICONS = {
+      doc: `<svg width="12" height="12" viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="2" y="1" width="8" height="3" fill="currentColor"/><rect x="1" y="4" width="4" height="3" fill="#ffffff" stroke="#000" stroke-width="1"/><rect x="7" y="4" width="4" height="3" fill="#ffffff" stroke="#000" stroke-width="1"/><rect x="5" y="5" width="2" height="1" fill="#000"/><rect x="3" y="8" width="6" height="3" fill="currentColor"/></svg>`,
+      ast: `<svg width="12" height="12" viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="4" y="1" width="4" height="2" fill="currentColor"/><rect x="4" y="9" width="4" height="2" fill="currentColor"/><rect x="1" y="4" width="2" height="4" fill="currentColor"/><rect x="9" y="4" width="2" height="4" fill="currentColor"/><rect x="3" y="3" width="6" height="6" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="#ffffff"/></svg>`,
+      riftCrack: `<svg class="rift-crack-svg" viewBox="0 0 240 40" preserveAspectRatio="none" shape-rendering="crispEdges" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0.9;">
+        <path d="M0 20 H24 V14 H42 V26 H68 V10 H92 V30 H124 V16 H152 V28 H184 V12 H212 V22 H240" fill="none" stroke="#ea80fc" stroke-width="3"/>
+        <path d="M68 26 V38 M92 10 V2 M152 28 V39 M184 12 V3" fill="none" stroke="#ffffff" stroke-width="2"/>
+      </svg>`
+    };
+
+    // =========================================================================
+    // 3. LOCAL UI & ANIMATION STATE
+    // =========================================================================
+    const ui = {
+      nickname: "研究員_" + Math.floor(100 + Math.random() * 900),
+      roomCodeInput: "",
+      roomData: null,
+      unsubRoom: null,
+      crtOn: true,
+      consoleOpen: false,
+      mobileTab: "map", // 'map' | 'hand' | 'wheel' | 'log'
+      activeModal: null, // 'discard' | 'rules' | 'victory'
+      selectingMissile: false,
+      pendingCardIdx: null,
+      localRoleOverride: null,
+      // 動畫追蹤
+      lastSpinIdSeen: null,
+      lastBannerIdSeen: null,
+      wheelCurrentDeg: 0,
+      wheelAnimFrame: null,
+      wheelModalTimer: null,
+      shopRefillSlot: null,
+      newCardUid: null
+    };
+
+    // =========================================================================
+    // 4. UTILITIES & TOASTS
+    // =========================================================================
+    function escapeHtml(s) {
+      if (s === null || s === undefined) return "";
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function showToast(msg, type = "info") {
+      const root = document.getElementById("toast-root");
+      const el = document.createElement("div");
+      el.className = "w95-win";
+      el.style.pointerEvents = "auto";
+      const titleCls = type === "error" ? "w95-title w95-title-future" : "w95-title";
+      el.innerHTML = `
+        <div class="${titleCls}" style="font-size:11px; padding:2px 6px;">
+          <span>${type === "error" ? "⚠ 系統警告" : "ℹ 系統通知"}</span>
+        </div>
+        <div class="p-2 text-xs font-bold">${escapeHtml(msg)}</div>
+      `;
+      root.appendChild(el);
+      setTimeout(() => el.remove(), 3400);
+    }
+
+    function showCardBanner(title, cardName, isFaceDown = false) {
+      const root = document.getElementById("banner-root");
+      const el = document.createElement("div");
+      el.className = "card-banner-overlay";
+      el.innerHTML = `
+        <div class="w95-win" style="width:210px;">
+          <div class="w95-title" style="font-size:11px;"><span>✨ ${escapeHtml(title)}</span></div>
+          <div class="p-3 text-center ${isFaceDown ? 'card-back-pixel' : ''}">
+            <div class="font-bold text-base">${isFaceDown ? "[ 神秘蓋牌 ]" : escapeHtml(cardName)}</div>
+          </div>
+        </div>
+      `;
+      root.appendChild(el);
+      setTimeout(() => el.remove(), 1550);
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function genRoomCode() {
+      const c = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < 4; i++) out += c[Math.floor(Math.random() * c.length)];
+      return out;
+    }
+
+    function getRoomRef(code) {
+      return doc(db, "rooms", code.toUpperCase());
+    }
+
+    function getMyRole(room) {
+      if (!room || !currentUser) return null;
+      if (room.testMode && room.hostUid === currentUser.uid && ui.localRoleOverride) {
+        return ui.localRoleOverride;
+      }
+      for (const r of Object.keys(ROLE_META)) {
+        if (room.seats && room.seats[r] && room.seats[r].uid === currentUser.uid) return r;
+      }
+      return null;
+    }
+
+    async function saveRoomPatch(patch) {
+      if (isLocalFallback) {
+        ui.roomData = { ...ui.roomData, ...patch, updatedAt: Date.now() };
+        handleSyncEffects(ui.roomData);
+        render();
+        return;
+      }
+      await updateDoc(getRoomRef(ui.roomData.code), { ...patch, updatedAt: Date.now() });
+    }
+
+    // =========================================================================
+    // 5. DEDICATED 12-TICK / 4-QUADRANT WHEEL SVG & rAF ANIMATION ENGINE
+    // =========================================================================
+    function buildWheelSVGMarkup(rotorId) {
+      const cx = 110, cy = 110, rOut = 98, rMid = 64;
+      const qColors = ["#ff9838", "#ff6a00", "#2e5ec9", "#002b80"];
+      const qTextCol = ["#000000", "#000000", "#ffffff", "#ffffff"];
+      const qLabels = [
+        ["Q1:1步", "未來1"],
+        ["Q2:2步", "未來2"],
+        ["Q3:3步", "過去1"],
+        ["Q4:4步", "過去2"]
+      ];
+
+      let ticksHtml = "";
+      for (let i = 0; i < 12; i++) {
+        const a1 = (i * 30 - 90) * Math.PI / 180;
+        const a2 = ((i + 1) * 30 - 90) * Math.PI / 180;
+        const x1 = cx + rOut * Math.cos(a1), y1 = cy + rOut * Math.sin(a1);
+        const x2 = cx + rOut * Math.cos(a2), y2 = cy + rOut * Math.sin(a2);
+        const am = ((i * 30 + 15) - 90) * Math.PI / 180;
+        const tx = cx + 81 * Math.cos(am), ty = cy + 81 * Math.sin(am);
+        const fill = i % 2 === 0 ? "#071f1a" : "#0b3d33";
+        ticksHtml += `
+          <path d="M${cx},${cy} L${x1.toFixed(1)},${y1.toFixed(1)} A${rOut},${rOut} 0 0,1 ${x2.toFixed(1)},${y2.toFixed(1)} Z" fill="${fill}" stroke="#4dff91" stroke-width="1.2"/>
+          <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="#4dff91" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="central" font-family="Press Start 2P, monospace">${i + 1}</text>
+        `;
+      }
+
+      let quadHtml = "";
+      for (let q = 0; q < 4; q++) {
+        const a1 = (q * 90 - 90) * Math.PI / 180;
+        const a2 = ((q + 1) * 90 - 90) * Math.PI / 180;
+        const x1 = cx + rMid * Math.cos(a1), y1 = cy + rMid * Math.sin(a1);
+        const x2 = cx + rMid * Math.cos(a2), y2 = cy + rMid * Math.sin(a2);
+        const am = ((q * 90 + 45) - 90) * Math.PI / 180;
+        const lx = cx + 38 * Math.cos(am), ly = cy + 38 * Math.sin(am);
+        quadHtml += `
+          <path d="M${cx},${cy} L${x1.toFixed(1)},${y1.toFixed(1)} A${rMid},${rMid} 0 0,1 ${x2.toFixed(1)},${y2.toFixed(1)} Z" fill="${qColors[q]}" stroke="#000000" stroke-width="2"/>
+          <text x="${lx.toFixed(1)}" y="${(ly - 5).toFixed(1)}" fill="${qTextCol[q]}" font-size="9" font-weight="700" text-anchor="middle">${qLabels[q][0]}</text>
+          <text x="${lx.toFixed(1)}" y="${(ly + 7).toFixed(1)}" fill="${qTextCol[q]}" font-size="8" font-weight="700" text-anchor="middle">${qLabels[q][1]}</text>
+        `;
+      }
+
+      return `
+        <div style="position:relative; width:220px; height:220px; display:flex; align-items:center; justify-content:center;">
+          <!-- Fixed Top Pixel Pointer -->
+          <svg width="24" height="20" viewBox="0 0 24 20" shape-rendering="crispEdges" style="position:absolute; top:-2px; left:50%; transform:translateX(-50%); z-index:10;">
+            <polygon points="12,18 2,2 22,2" fill="#ffea00" stroke="#000000" stroke-width="2"/>
+          </svg>
+          <svg viewBox="0 0 220 220" width="216" height="216">
+            <circle cx="${cx}" cy="${cy}" r="104" fill="#c0c0c0" stroke="#000000" stroke-width="3"/>
+            <g id="${rotorId}" transform="rotate(${ui.wheelCurrentDeg.toFixed(2)} ${cx} ${cy})">
+              ${ticksHtml}
+              ${quadHtml}
+              <circle cx="${cx}" cy="${cy}" r="14" fill="#c0c0c0" stroke="#000000" stroke-width="2"/>
+              <rect x="${cx - 4}" y="${cy - 4}" width="8" height="8" fill="#0b3d33"/>
+            </g>
+          </svg>
+        </div>
+      `;
+    }
+
+    function initModalWheelOnce() {
+      const host = document.getElementById("wheel-modal-svg-host");
+      if (host && !host.innerHTML.trim()) {
+        host.innerHTML = buildWheelSVGMarkup("wheel-rotor-modal");
+      }
+    }
+
+    function runWheelSpinAnimation(spinObj) {
+      initModalWheelOnce();
+      if (ui.wheelAnimFrame) cancelAnimationFrame(ui.wheelAnimFrame);
+      if (ui.wheelModalTimer) clearTimeout(ui.wheelModalTimer);
+
+      const backdrop = document.getElementById("wheel-modal-backdrop");
+      const titleEl = document.getElementById("wheel-modal-title");
+      const readoutEl = document.getElementById("wheel-modal-tick-readout");
+      const resultEl = document.getElementById("wheel-modal-result");
+      const okBtn = document.getElementById("wheel-modal-ok-btn");
+
+      titleEl.textContent = `🎡 ${spinObj.title || "時空轉盤"}`;
+      resultEl.textContent = `${spinObj.actorName || ""} 轉動轉盤中...`;
+      okBtn.disabled = true;
+      backdrop.style.display = "flex";
+
+      // 計算精準停止角度：tick 1 中心在 +15°，需旋轉 (360 - 15) = 345° 才會對準上方 0° 指針
+      const tickCenterDeg = (spinObj.tick - 1) * 30 + 15;
+      const desiredMod = (360 - tickCenterDeg + 360) % 360;
+      const startDeg = ui.wheelCurrentDeg;
+      const currentMod = ((startDeg % 360) + 360) % 360;
+      let delta = desiredMod - currentMod;
+      if (delta < 0) delta += 360;
+      const totalRotation = 1800 + delta; // 至少 5 圈 (1800°)
+      const duration = 2200;
+      const startTime = performance.now();
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / duration);
+        const ease = 1 - Math.pow(1 - t, 4); // Quartic ease-out
+        const deg = startDeg + totalRotation * ease;
+        ui.wheelCurrentDeg = deg;
+
+        const rModal = document.getElementById("wheel-rotor-modal");
+        const rInline = document.getElementById("wheel-rotor-inline");
+        if (rModal) rModal.setAttribute("transform", `rotate(${deg.toFixed(2)} 110 110)`);
+        if (rInline) rInline.setAttribute("transform", `rotate(${deg.toFixed(2)} 110 110)`);
+
+        // 計算目前指針正下方的刻度 (1~12)
+        const normalized = ((360 - (deg % 360)) + 360) % 360;
+        const liveTick = Math.floor(normalized / 30) % 12 + 1;
+        const liveQ = Math.ceil(liveTick / 3);
+        if (readoutEl) readoutEl.textContent = `TICK: ${String(liveTick).padStart(2, "0")}  |  QUADRANT ${liveQ}`;
+
+        if (t < 1) {
+          ui.wheelAnimFrame = requestAnimationFrame(step);
+        } else {
+          ui.wheelAnimFrame = null;
+          if (readoutEl) readoutEl.textContent = `★ LANDED: TICK ${String(spinObj.tick).padStart(2, "0")} (Q${spinObj.quadrant}) ★`;
+          if (resultEl) resultEl.textContent = spinObj.resultText;
+          if (okBtn) okBtn.disabled = false;
+        }
+      }
+
+      ui.wheelAnimFrame = requestAnimationFrame(step);
+    }
+
+    function handleSyncEffects(room) {
+      if (!room || !room.game) return;
+      const g = room.game;
+
+      if (g.lastSpin && g.lastSpin.id !== ui.lastSpinIdSeen) {
+        ui.lastSpinIdSeen = g.lastSpin.id;
+        runWheelSpinAnimation(g.lastSpin);
+      }
+
+      if (g.lastCardBanner && g.lastCardBanner.id !== ui.lastBannerIdSeen) {
+        ui.lastBannerIdSeen = g.lastCardBanner.id;
+        const cb = g.lastCardBanner;
+        const myRole = getMyRole(room);
+        const myTeam = myRole ? ROLE_META[myRole].team : null;
+        const isAst = myRole && ROLE_META[myRole].type === "ast";
+        const canSee = (myTeam === cb.team) && (isAst || cb.visibleToDoc);
+        const cMeta = g.config.cards[cb.cardId];
+        showCardBanner(cb.title, cMeta ? cMeta.name : "策略卡", !canSee);
+        if (cb.cardUid) ui.newCardUid = cb.cardUid;
+      }
+
+      if (g.winner) ui.activeModal = "victory";
+    }
+
+    // =========================================================================
+    // 6. CORE RULES HELPERS
+    // =========================================================================
+    function getRiftChainLengthAt(board, idx) {
+      if (!board[idx] || board[idx].rifts.length === 0) return 0;
+      let l = idx, r = idx;
+      while (l > 1 && board[l - 1].rifts.length > 0) l--;
+      while (r < 13 && board[r + 1].rifts.length > 0) r++;
+      return r - l + 1;
+    }
+
+    function getMaxRiftChain(board) {
+      let maxC = 0, cur = 0;
+      for (let i = 1; i <= 13; i++) {
+        if (board[i].rifts.length > 0) { cur++; if (cur > maxC) maxC = cur; }
+        else cur = 0;
+      }
+      return maxC;
+    }
+
+    function getExitFuelCost(game, tileIdx, team) {
+      const tile = game.board[tileIdx];
+      if (!tile || tile.rifts.length === 0) return 1;
+      if (team && game.teams[team]?.efficiencyActive) return 1;
+      if (team && tile.startProtectionTeam === team) return 1;
+
+      const chain = getRiftChainLengthAt(game.board, tileIdx);
+      const cap = Number(game.config.riftChainCap) || 3;
+      const extra = game.config.riftCalcMode === "pdf_example"
+        ? Math.min(cap, Math.max(1, chain - 1))
+        : Math.min(cap, chain);
+      return 1 + extra;
+    }
+
+    function getLandmarks(team) {
+      return team === "future"
+        ? { sing: 1, start: 8, dirToSing: -1, dirToStart: 1 }
+        : { sing: 13, start: 6, dirToSing: 1, dirToStart: -1 };
+    }
+
+    function sameTileCheck(game, team) {
+      const d = game.pieces[`${team}_doc`];
+      const a = game.pieces[`${team}_ast`];
+      return !d.exited && !a.exited && d.pos === a.pos;
+    }
+
+    function drawDeck(game) {
+      if (game.deck.length === 0 && game.discardPile.length > 0) {
+        game.deck = shuffle(game.discardPile);
+        game.discardPile = [];
+        game.logs.unshift("🔄 牌庫已空，棄牌堆重新洗入牌庫。");
+      }
+      return game.deck.length > 0 ? game.deck.pop() : null;
+    }
+
+    function refillShop(game, team) {
+      const shop = game.teams[team].shop;
+      while (shop.randomSlots.length < 2) {
+        const c = drawDeck(game);
+        if (!c) break;
+        shop.randomSlots.push(c);
+      }
+    }
+
+    function checkRebelWin(game) {
+      if (!game.rebelRole || game.winner) return;
+      const ro = game.rebelObjective;
+      if (ro === "destroy" && getMaxRiftChain(game.board) >= (Number(game.config.destroyRiftCount) || 5)) {
+        game.winner = { type: "rebel", role: game.rebelRole, reason: `反叛者達成「摧毀時空」（串聯 ${getMaxRiftChain(game.board)} 格裂痕）！` };
+      } else if (ro === "blackhole" && game.turbulenceMultiplier >= (Number(game.config.blackholeMult) || 4)) {
+        game.winner = { type: "rebel", role: game.rebelRole, reason: `反叛者達成「黑洞做成」（引力波倍率 ${game.turbulenceMultiplier}x）！` };
+      } else if (ro === "egoism" && game.egoismCounter >= (Number(game.config.egoismRounds) || 3)) {
+        game.winner = { type: "rebel", role: game.rebelRole, reason: `反叛者達成「利己主義」（持有 ≥ $${game.config.egoismMoney} 持續 ${game.config.egoismRounds} 回合）！` };
+      }
+    }
+
+    function checkTeamWin(game, team) {
+      if (game.winner) return;
+      if (game.teams[team].objectiveDone && game.pieces[`${team}_doc`].exited && game.pieces[`${team}_ast`].exited) {
+        game.winner = {
+          type: "team",
+          team,
+          reason: `${team === "future" ? "未來組" : "過去組"} 完成特異點任務並全員安全返回原時代！`
+        };
+      }
+    }
+
+    function hasValidDoctorMove(game) {
+      const ts = game.turnState;
+      if (!ts || ts.fuelRolled === null || ts.fuelLeft <= 0) return false;
+      const team = ROLE_META[ts.role].team;
+      const lm = getLandmarks(team);
+      for (const pid of [`${team}_doc`, `${team}_ast`]) {
+        const p = game.pieces[pid];
+        if (p.exited) continue;
+        if (!ts.sameTileAtStart && ts.lockedPiece && ts.lockedPiece !== pid) continue;
+        if (pid.endsWith("_ast") && game.assistantLockedThisRound[team]) continue;
+        if (p.pos === lm.sing && !game.teams[team].objectiveDone) continue;
+        if (ts.fuelLeft >= getExitFuelCost(game, p.pos, team)) return true;
+      }
+      return false;
+    }
+
+    // =========================================================================
+    // 7. FIREBASE INIT & ROOM OPERATIONS
+    // =========================================================================
+    async function initFirebase() {
+      try {
+        const app = initializeApp(MANUAL_FIREBASE_CONFIG);
+        db = getFirestore(app);
+        auth = getAuth(app);
+        await signInAnonymously(auth);
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          isOnlineReady = !!user;
+          render();
+        });
+      } catch (err) {
+        console.warn("Firebase fallback to local mode:", err);
+        isLocalFallback = true;
+        currentUser = { uid: "local_" + Math.floor(Math.random() * 99999) };
+        isOnlineReady = true;
+        showToast("連線失敗，已自動切換為本機離線測試模式。", "info");
+        render();
+      }
+    }
+
+    async function createRoom(forceLocal = false) {
+      if (!ui.nickname.trim()) return showToast("請先輸入暱稱！", "error");
+      if (forceLocal) {
+        isLocalFallback = true;
+        if (!currentUser) currentUser = { uid: "local_" + Math.floor(Math.random() * 99999) };
+      }
+      if (!currentUser) return showToast("系統連線中，請稍候...", "error");
+
+      const code = genRoomCode();
+      const newRoom = {
+        code,
+        hostUid: currentUser.uid,
+        status: "lobby",
+        testMode: isLocalFallback,
+        config: getDefaultV1Config(),
+        seats: {
+          future_doc: { uid: currentUser.uid, name: ui.nickname.trim() },
+          future_ast: null,
+          past_doc: null,
+          past_ast: null
+        },
+        game: null,
+        updatedAt: Date.now()
+      };
+
+      if (isLocalFallback) {
+        ui.roomData = newRoom;
+        render();
+        showToast(`已建立本機測試房 ${code}`, "info");
+        return;
+      }
+
+      try {
+        await setDoc(getRoomRef(code), newRoom);
+        subscribeRoom(code);
+        showToast(`已建立線上房間 ${code}！`);
+      } catch (e) {
+        showToast("開房失敗：" + e.message, "error");
+      }
+    }
+
+    async function joinRoom() {
+      if (isLocalFallback) return showToast("目前為本機模式，無法加入線上房。", "error");
+      if (!ui.nickname.trim()) return showToast("請先輸入暱稱！", "error");
+      const code = ui.roomCodeInput.trim().toUpperCase();
+      if (code.length < 4) return showToast("請輸入 4 碼房號！", "error");
+
+      try {
+        const snap = await getDoc(getRoomRef(code));
+        if (!snap.exists()) return showToast(`找不到房間 ${code}`, "error");
+        const data = snap.data();
+        const alreadyIn = Object.keys(ROLE_META).some((r) => data.seats[r]?.uid === currentUser.uid);
+        if (!alreadyIn && data.status === "lobby") {
+          const empty = Object.keys(ROLE_META).find((r) => !data.seats[r]);
+          if (empty) {
+            data.seats[empty] = { uid: currentUser.uid, name: ui.nickname.trim() };
+            await updateDoc(getRoomRef(code), { seats: data.seats, updatedAt: Date.now() });
+          }
+        }
+        subscribeRoom(code);
+        showToast(`已加入房間 ${code}！`);
+      } catch (e) {
+        showToast("加入失敗：" + e.message, "error");
+      }
+    }
+
+    function subscribeRoom(code) {
+      if (ui.unsubRoom) ui.unsubRoom();
+      ui.unsubRoom = onSnapshot(getRoomRef(code), (snap) => {
+        if (!snap.exists()) {
+          showToast("房間已關閉。", "error");
+          leaveRoom();
+          return;
+        }
+        ui.roomData = snap.data();
+        handleSyncEffects(ui.roomData);
+        render();
+      }, (err) => {
+        showToast("同步錯誤：" + err.message, "error");
+      });
+    }
+
+    function leaveRoom() {
+      if (ui.unsubRoom) ui.unsubRoom();
+      ui.unsubRoom = null;
+      ui.roomData = null;
+      ui.activeModal = null;
+      ui.selectingMissile = false;
+      ui.localRoleOverride = null;
+      render();
+    }
+
+    async function selectSeat(roleId) {
+      const room = ui.roomData;
+      if (!room || room.status !== "lobby") return;
+      if (room.seats[roleId] && room.seats[roleId].uid !== currentUser.uid) {
+        return showToast("該職位已被其他玩家選擇。", "error");
+      }
+      const seats = { ...room.seats };
+      for (const r of Object.keys(ROLE_META)) {
+        if (seats[r] && seats[r].uid === currentUser.uid) seats[r] = null;
+      }
+      seats[roleId] = { uid: currentUser.uid, name: ui.nickname.trim() || "研究員" };
+      await saveRoomPatch({ seats });
+    }
+
+    async function fillTestMode() {
+      const room = ui.roomData;
+      if (!room || room.hostUid !== currentUser.uid) return;
+      const seats = { ...room.seats };
+      for (const r of Object.keys(ROLE_META)) {
+        if (!seats[r]) seats[r] = { uid: currentUser.uid, name: `${ROLE_META[r].label}(測試)` };
+      }
+      ui.localRoleOverride = "future_doc";
+      await saveRoomPatch({ seats, testMode: true });
+      showToast("已啟用單機四角色測試模式！可在工作列切換視角。");
+    }
+
+    async function updateCfg(path, val) {
+      const room = ui.roomData;
+      if (!room || room.hostUid !== currentUser.uid || room.status !== "lobby") return;
+      const cfg = JSON.parse(JSON.stringify(room.config));
+      const ks = path.split(".");
+      let cur = cfg;
+      for (let i = 0; i < ks.length - 1; i++) cur = cur[ks[i]];
+      cur[ks[ks.length - 1]] = val;
+      await saveRoomPatch({ config: cfg });
+    }
+
+    // =========================================================================
+    // 8. GAME START & TURN FLOW
+    // =========================================================================
+    async function startGame() {
+      const room = ui.roomData;
+      if (!room || room.hostUid !== currentUser.uid) return;
+      for (const r of Object.keys(ROLE_META)) {
+        if (!room.seats[r]) return showToast("需滿 4 人（或點「填補空位測試」）才能開始！", "error");
+      }
+
+      const cfg = JSON.parse(JSON.stringify(room.config));
+      const logs = ["🚀 系統啟動：初始化 13 格直向時空軌道..."];
+      const board = {};
+      for (let i = 1; i <= 13; i++) board[i] = { index: i, rifts: [], startProtectionTeam: null };
+
+      const objs = shuffle(Object.keys(OBJECTIVES));
+      const futureObj = objs[0], pastObj = objs[1];
+      if (futureObj === "restore") { board[1].rifts.push("rift"); logs.push("⚡ 未來特異點(01)出現初始時空裂痕！"); }
+      if (pastObj === "restore") { board[13].rifts.push("rift"); logs.push("⚡ 過去特異點(13)出現初始時空裂痕！"); }
+
+      let rebelRole = null, rebelObjective = null;
+      if (Math.random() * 100 < (Number(cfg.rebelChance) || 0)) {
+        rebelRole = Math.random() < 0.5 ? "future_ast" : "past_ast";
+        const rKeys = Object.keys(REBEL_OBJECTIVES);
+        rebelObjective = rKeys[Math.floor(Math.random() * rKeys.length)];
+      }
+
+      let lastTick = 6;
+      for (let k = 1; k <= 2; k++) {
+        let pos = 1;
+        while (pos === 1) pos = Math.floor(Math.random() * 12) + 1;
+        lastTick = pos;
+        board[pos].rifts.push("rift");
+        if (pos === 6) {
+          board[pos].startProtectionTeam = "past";
+          logs.push(`🌀 初始亂流 #${k} 落在第 06 格（過去組起點，享開局保護）。`);
+        } else if (pos === 8) {
+          board[pos].startProtectionTeam = "future";
+          logs.push(`🌀 初始亂流 #${k} 落在第 08 格（未來組起點，享開局保護）。`);
+        } else {
+          logs.push(`🌀 初始亂流 #${k} 落在第 ${String(pos).padStart(2, "0")} 格（紫色裂痕）。`);
+        }
+      }
+
+      let deck = [];
+      for (const [cid, c] of Object.entries(cfg.cards)) {
+        for (let i = 0; i < (Number(c.count) || 0); i++) deck.push(cid);
+      }
+      const pullExplore = () => {
+        const idx = deck.indexOf("explore");
+        if (idx !== -1) deck.splice(idx, 1);
+        return "explore";
+      };
+
+      const fHand = [
+        { uid: crypto.randomUUID(), cardId: pullExplore(), visibleToDoctor: true },
+        { uid: crypto.randomUUID(), cardId: pullExplore(), visibleToDoctor: true }
+      ];
+      const pHand = [
+        { uid: crypto.randomUUID(), cardId: pullExplore(), visibleToDoctor: true },
+        { uid: crypto.randomUUID(), cardId: pullExplore(), visibleToDoctor: true }
+      ];
+      deck = shuffle(deck);
+
+      const rolls = Object.keys(ROLE_META).map((r) => ({ role: r, roll: Math.floor(Math.random() * 12) + 1 }));
+      rolls.sort((a, b) => b.roll - a.roll);
+      const turnOrder = rolls.map((x) => x.role);
+      logs.push(`🎡 行動順位：${rolls.map((x) => `${ROLE_META[x.role].label}(${x.roll})`).join(" > ")}`);
+
+      const game = {
+        round: 1,
+        config: cfg,
+        board,
+        pieces: {
+          future_doc: { pos: 8, exited: false },
+          future_ast: { pos: 8, exited: false },
+          past_doc:   { pos: 6, exited: false },
+          past_ast:   { pos: 6, exited: false }
+        },
+        teams: {
+          future: {
+            objective: futureObj, objectiveDone: false, money: 0, hand: fHand,
+            lightShieldActive: false, efficiencyActive: false, extraPlaysNextTurn: 0,
+            shop: { fixedExploreBought: false, randomSlots: [] }
+          },
+          past: {
+            objective: pastObj, objectiveDone: false, money: 0, hand: pHand,
+            lightShieldActive: false, efficiencyActive: false, extraPlaysNextTurn: 0,
+            shop: { fixedExploreBought: false, randomSlots: [] }
+          }
+        },
+        rebelRole,
+        rebelObjective,
+        egoismCounter: 0,
+        deck,
+        discardPile: [],
+        turnOrder,
+        turnIndex: 0,
+        phase: "turn",
+        turnState: makeTurnState(turnOrder[0], true),
+        assistantMovedThisRound: { future: false, past: false },
+        assistantLockedThisRound: { future: false, past: false },
+        turbulenceMultiplier: 1,
+        lastSpin: {
+          id: Date.now() + Math.random(),
+          tick: lastTick,
+          quadrant: Math.ceil(lastTick / 3),
+          purpose: "setup",
+          title: "開局初始化轉盤",
+          actorName: "系統",
+          resultText: `開局完成！順位第一：${ROLE_META[turnOrder[0]].label}`
+        },
+        lastCardBanner: null,
+        winner: null,
+        logs
+      };
+
+      refillShop(game, "future");
+      refillShop(game, "past");
+      if (ROLE_META[turnOrder[0]].type === "ast") {
+        startAstDraw(game, ROLE_META[turnOrder[0]].team);
+      }
+      if (room.testMode) ui.localRoleOverride = turnOrder[0];
+
+      await saveRoomPatch({ status: "playing", game });
+    }
+
+    function makeTurnState(roleId, sameTile) {
+      if (ROLE_META[roleId].type === "doc") {
+        return {
+          role: roleId,
+          fuelRolled: null,
+          fuelLeft: 0,
+          sameTileAtStart: sameTile,
+          lockedPiece: null,
+          turnStartPos: null,
+          moveStack: []
+        };
+      }
+      return { role: roleId, playsUsed: 0, maxPlays: 2, exploresAtSing: 0 };
+    }
+
+    function startAstDraw(game, team) {
+      const same = sameTileCheck(game, team);
+      const t = game.teams[team];
+      const idx = game.deck.indexOf("explore");
+      if (idx !== -1) game.deck.splice(idx, 1);
+      const uid = crypto.randomUUID();
+      t.hand.push({ uid, cardId: "explore", visibleToDoctor: same });
+      t.shop.fixedExploreBought = false;
+      game.turnState.maxPlays = 2 + (t.extraPlaysNextTurn || 0);
+      t.extraPlaysNextTurn = 0;
+      game.lastCardBanner = {
+        id: Date.now() + Math.random(),
+        title: `${ROLE_META[`${team}_ast`].label} 回合抽卡`,
+        cardId: "explore",
+        cardUid: uid,
+        team,
+        visibleToDoc: same
+      };
+      game.logs.unshift(`🃏 ${ROLE_META[`${team}_ast`].label} 獲得 1 張「探勘」（${same ? "博士可見" : "博士蓋牌"}）。`);
+    }
+
+    function advanceTurn(game) {
+      if (game.winner) return;
+      game.turnIndex++;
+      if (game.turnIndex >= 4) {
+        game.phase = "turbulence";
+        game.turnState = null;
+        game.logs.unshift(`🌀 第 ${game.round} 輪全員行動完畢！請轉動轉盤觸發【時空紊亂】！`);
+      } else {
+        const nextRole = game.turnOrder[game.turnIndex];
+        const nextTeam = ROLE_META[nextRole].team;
+        game.turnState = makeTurnState(nextRole, sameTileCheck(game, nextTeam));
+        if (ROLE_META[nextRole].type === "ast") startAstDraw(game, nextTeam);
+      }
+    }
+
+    // =========================================================================
+    // 9. DOCTOR TURN: SPIN + MOVE + AUTO-UNDO FUEL REFUND + EXPLICIT UNDO/RESET
+    // =========================================================================
+    async function spinDoctorWheel() {
+      const room = ui.roomData;
+      const game = JSON.parse(JSON.stringify(room.game));
+      const ts = game.turnState;
+      if (!ts || ts.fuelRolled !== null) return;
+
+      const team = ROLE_META[ts.role].team;
+      const tick = Math.floor(Math.random() * 12) + 1;
+      const q = Math.ceil(tick / 3);
+      ts.fuelRolled = q;
+      ts.fuelLeft = q;
+      ts.moveStack = [];
+      ts.turnStartPos = {
+        [`${team}_doc`]: { ...game.pieces[`${team}_doc`] },
+        [`${team}_ast`]: { ...game.pieces[`${team}_ast`] },
+        astMovedBefore: game.assistantMovedThisRound[team],
+        protections: Object.fromEntries(Object.entries(game.board).map(([k, v]) => [k, v.startProtectionTeam]))
+      };
+
+      const label = `${ROLE_META[ts.role].label} 轉到刻度 ${tick} (第 ${q} 象限) → 獲得 ${q} 點燃料！`;
+      game.lastSpin = {
+        id: Date.now() + Math.random(),
+        tick,
+        quadrant: q,
+        purpose: "doctor_fuel",
+        title: "博士燃料轉盤",
+        actorName: ROLE_META[ts.role].label,
+        resultText: label
+      };
+      game.logs.unshift(`🎡 ${label}`);
+      await saveRoomPatch({ game });
+    }
+
+    async function movePiece(pieceId, dir) {
+      const room = ui.roomData;
+      const game = JSON.parse(JSON.stringify(room.game));
+      const ts = game.turnState;
+      const team = ROLE_META[ts.role].team;
+      const piece = game.pieces[pieceId];
+      if (!piece || piece.exited) return;
+
+      const targetPos = piece.pos + dir;
+      if (targetPos < 1 || targetPos > 13) return;
+
+      // 【問題1核心修正】自動悔步偵測：若往回走到上一步出發格，直接撤銷並退還精確燃料！
+      if (ts.moveStack && ts.moveStack.length > 0) {
+        const last = ts.moveStack[ts.moveStack.length - 1];
+        if (last.pawn === pieceId && last.from === targetPos) {
+          ts.moveStack.pop();
+          piece.pos = last.from;
+          piece.exited = false;
+          ts.fuelLeft += last.fuelCost;
+          if (last.clearedProt) game.board[last.from].startProtectionTeam = last.clearedProt;
+          if (ts.moveStack.length === 0) {
+            ts.lockedPiece = null;
+            game.assistantMovedThisRound[team] = ts.turnStartPos.astMovedBefore;
+          }
+          showToast(`↩️ 悔步成功！退還 ${last.fuelCost} 點燃料。`);
+          game.logs.unshift(`↩️ ${ROLE_META[pieceId].label} 悔步退回第 ${String(last.from).padStart(2, "0")} 格，退還 ${last.fuelCost} 點燃料。`);
+          await saveRoomPatch({ game });
+          return;
+        }
+      }
+
+      if (!ts.sameTileAtStart && ts.lockedPiece && ts.lockedPiece !== pieceId) {
+        return showToast("開局不同格，本回合僅能移動同一顆棋子（可按悔步重選）！", "error");
+      }
+      if (pieceId.endsWith("_ast") && game.assistantLockedThisRound[team]) {
+        return showToast("助手本輪已使用迷你蟲洞，無法再移動！", "error");
+      }
+
+      const lm = getLandmarks(team);
+      const objDone = game.teams[team].objectiveDone;
+      if (piece.pos === lm.sing && !objDone) {
+        return showToast("停在特異點上且尚未完成目標，無法離開！", "error");
+      }
+
+      const fuelCost = getExitFuelCost(game, piece.pos, team);
+      if (ts.fuelLeft < fuelCost) {
+        return showToast(`燃料不足！離開第 ${piece.pos} 格需 ${fuelCost} 點燃料（剩餘 ${ts.fuelLeft}）。`, "error");
+      }
+
+      const from = piece.pos;
+      const clearedProt = game.board[from].startProtectionTeam === team ? team : null;
+      if (clearedProt) game.board[from].startProtectionTeam = null;
+
+      ts.fuelLeft -= fuelCost;
+      if (!ts.sameTileAtStart && !ts.lockedPiece) ts.lockedPiece = pieceId;
+      if (pieceId.endsWith("_ast")) game.assistantMovedThisRound[team] = true;
+
+      piece.pos = targetPos;
+      let exitedNow = false;
+      if (objDone) {
+        const hitStart = (team === "future" && targetPos >= lm.start && dir > 0) ||
+                         (team === "past" && targetPos <= lm.start && dir < 0) ||
+                         (targetPos === lm.start);
+        if (hitStart) { piece.exited = true; exitedNow = true; }
+      }
+
+      ts.moveStack.push({ pawn: pieceId, from, to: targetPos, fuelCost, exitedNow, clearedProt });
+      game.logs.unshift(`👣 ${ROLE_META[pieceId].label} 移至第 ${String(targetPos).padStart(2, "0")} 格（耗 ${fuelCost} 油）${exitedNow ? "並離場" : ""}。`);
+      await saveRoomPatch({ game });
+    }
+
+    async function undoDoctorStep() {
+      const room = ui.roomData;
+      const game = JSON.parse(JSON.stringify(room.game));
+      const ts = game.turnState;
+      if (!ts || !ts.moveStack || ts.moveStack.length === 0) return;
+
+      const team = ROLE_META[ts.role].team;
+      const last = ts.moveStack.pop();
+      const piece = game.pieces[last.pawn];
+      piece.pos = last.from;
+      piece.exited = false;
+      ts.fuelLeft += last.fuelCost;
+      if (last.clearedProt) game.board[last.from].startProtectionTeam = last.clearedProt;
+      if (ts.moveStack.length === 0) {
+        ts.lockedPiece = null;
+        game.assistantMovedThisRound[team] = ts.turnStartPos.astMovedBefore;
+      }
+      showToast(`↩️ 已悔步，退還 ${last.fuelCost} 點燃料！`);
+      game.logs.unshift(`↩️ ${ROLE_META[ts.role].label} 悔步退還 ${last.fuelCost} 點燃料。`);
+      await saveRoomPatch({ game });
+    }
+
+    async function resetDoctorMoves() {
+      const room = ui.roomData;
+      const game = JSON.parse(JSON.stringify(room.game));
+      const ts = game.turnState;
+      if (!ts || !ts.turnStartPos) return;
+
+      const team = ROLE_META[ts.role].team;
+      game.pieces[`${team}_doc`] = { ...ts.turnStartPos[`${team}_doc`] };
+      game.pieces[`${team}_ast`] = { ...ts.turnStartPos[`${team}_ast`] };
+      for (const [k, v] of Object.entries(ts.turnStartPos.protections)) {
+        game.board[k].startProtectionTeam = v;
+      }
+      ts.fuelLeft = ts.fuelRolled;
+      ts.lockedPiece = null;
+      ts.moveStack = [];
+      game.assistantMovedThisRound[team] = ts.turnStartPos.astMovedBefore;
+
+      showToast(`🔄 已重置本回合移動，燃料恢復為 ${ts.fuelRolled} 點！`);
+      game.logs.unshift(`🔄 ${ROLE_META[ts.role].label} 重置了本回合所有移動。`);
+      await saveRoomPatch({ game });
+    }
+
+    async function endDoctorTurn() {
+      const room = ui.roomData;
+      const game = JSON.parse(JSON.stringify(room.game));
+      const ts = game.turnState;
+      if (ts.fuelRolled === null) return showToast("請先轉動燃料轉盤！", "error");
+      if (hasValidDoctorMove(game)) return showToast(`尚有 ${ts.fuelLeft} 點可用燃料未花完！`, "error");
+
+      checkTeamWin(game, ROLE_META[ts.role].team);
+      advanceTurn(game);
+      await saveRoomPatch({ game });
+    }
+
+    // =========================================================================
+    // 10. ASSISTANT TURN: PLAY CARDS, SHOP REFILL, DISCARD, END TURN
+    // =========================================================================
+    async function playCard(handIdx, targetTile = null) {
+      const room = ui.roomData;
+      const game = JSON.parse(JSON.stringify(room.game));
+      const ts = game.turnState;
+      const team = ROLE_META[ts.role].team;
+      const enemy = team === "future" ? "past" : "future";
+      const tData = game.teams[team];
+      const eData = game.teams[enemy];
+      const cObj = tData.hand[handIdx];
+      if (!cObj) return;
+      if (ts.playsUsed >= ts.maxPlays) return showToast(`本回合出牌已達上限 (${ts.maxPlays})！`, "error");
+
+      const cid = cObj.cardId;
+      const cCfg = game.config.cards[cid];
+      const docP = game.pieces[`${team}_doc`];
+      const astP = game.pieces[`${team}_ast`];
+      const lm = getLandmarks(team);
+
+      if (cid === "explore") {
+        if (!astP.exited && game.board[astP.pos].rifts.length > 0) {
+          return showToast("助手位於時空裂痕上，無法使用探勘！", "error");
+        }
+        const bothAtSing = !docP.exited && !astP.exited && docP.pos === lm.sing && astP.pos === lm.sing;
+        if (bothAtSing && tData.objective === "seek" && !tData.objectiveDone) {
+          ts.exploresAtSing++;
+          game.logs.unshift(`🔍 ${ROLE_META[ts.role].label} 於特異點執行探勘 (${ts.exploresAtSing}/2，任務行動不獲資金)。`);
+          if (ts.exploresAtSing >= 2) {
+            tData.objectiveDone = true;
+            game.logs.unshift(`🎯 【目標達成】${team === "future" ? "未來組" : "過去組"} 請全員返回起點！`);
+          }
+        } else {
+          const gAmt = Number(cCfg.gain) || 30;
+          tData.money += gAmt;
+          game.logs.unshift(`💰 ${ROLE_META[ts.role].label} 使用「探勘」獲得 $${gAmt}。`);
+        }
+      } else if (cid === "wormhole") {
+        if (game.assistantMovedThisRound[team]) return showToast("助手本輪已移動過，無法使用迷你蟲洞！", "error");
+        if (docP.exited) return showToast("博士已離場，無法傳送！", "error");
+        astP.pos = docP.pos;
+        game.assistantLockedThisRound[team] = true;
+        tData.hand.splice(handIdx, 1);
+        game.discardPile.push(cid);
+        ts.playsUsed = ts.maxPlays;
+        game.logs.unshift(`🕳️ ${ROLE_META[ts.role].label} 使用「迷你蟲洞」傳送至第 ${docP.pos} 格並結束回合！`);
+        if (tData.hand.length <= 5) advanceTurn(game);
+        await saveRoomPatch({ game });
+        return;
+      } else if (cid === "missile") {
+        if (targetTile === null) {
+          ui.pendingCardIdx = handIdx;
+          ui.selectingMissile = true;
+          ui.mobileTab = "map";
+          showToast("請在地圖上點擊要轟炸的格子 (01~13)！");
+          render();
+          return;
+        }
+        const kb = Number(cCfg.knockback) || 2;
+        const enemiesHere = [`${enemy}_doc`, `${enemy}_ast`].filter((p) => !game.pieces[p].exited && game.pieces[p].pos === targetTile);
+        let msg = `🚀 ${ROLE_META[ts.role].label} 轟炸第 ${String(targetTile).padStart(2, "0")} 格！`;
+        if (enemiesHere.length > 0) {
+          if (eData.lightShieldActive) {
+            msg += " 敵方「光盾」免疫擊退！";
+          } else {
+            const eLm = getLandmarks(enemy);
+            const pushDir = -(eData.objectiveDone ? eLm.dirToStart : eLm.dirToSing);
+            for (const ep of enemiesHere) {
+              const np = Math.max(1, Math.min(13, game.pieces[ep].pos + pushDir * kb));
+              game.pieces[ep].pos = np;
+              msg += ` ${ROLE_META[ep].label} 炸退至第 ${String(np).padStart(2, "0")} 格！`;
+            }
+          }
+        } else {
+          game.board[targetTile].rifts.push("rift");
+          msg += ` 第 ${String(targetTile).padStart(2, "0")} 格產生紫色時空裂痕！`;
+        }
+        game.logs.unshift(msg);
+
+        const bothAtSing = !docP.exited && !astP.exited && docP.pos === lm.sing && astP.pos === lm.sing;
+        if (bothAtSing && targetTile === lm.sing && tData.objective === "erase" && !tData.objectiveDone) {
+          tData.objectiveDone = true;
+          game.logs.unshift(`🎯 【目標達成】${team === "future" ? "未來組" : "過去組"} 請全員返回起點！`);
+        }
+        const eLm = getLandmarks(enemy);
+        if (eData.objective === "restore" && eData.objectiveDone && targetTile === eLm.sing && game.board[eLm.sing].rifts.length > 0) {
+          eData.objectiveDone = false;
+          game.logs.unshift(`⚠️ ${enemy === "future" ? "未來組" : "過去組"} 特異點再遭裂痕，必須折返清理！`);
+        }
+        checkRebelWin(game);
+      } else if (cid === "gravity") {
+        game.turbulenceMultiplier += 1;
+        game.logs.unshift(`🌊 ${ROLE_META[ts.role].label} 使用「引力波」！紊亂倍率 → ${game.turbulenceMultiplier}x！`);
+        checkRebelWin(game);
+      } else if (cid === "orangeBull") {
+        tData.extraPlaysNextTurn += 1;
+        game.logs.unshift(`🍊 ${ROLE_META[ts.role].label} 使用「橘牛」！下回合可多出 1 張牌！`);
+      } else if (cid === "efficiency") {
+        tData.efficiencyActive = true;
+        game.logs.unshift(`⚡ ${ROLE_META[ts.role].label} 啟動「高效能源」！本輪移出裂痕免額外燃料！`);
+      } else if (cid === "hello") {
+        if (eData.lightShieldActive) {
+          game.logs.unshift(`👋 ${ROLE_META[ts.role].label} 使用「你好β」，被敵方「光盾」免疫！`);
+        } else {
+          const myOthers = tData.hand.map((_, i) => i).filter((i) => i !== handIdx);
+          const enAll = eData.hand.map((_, i) => i);
+          if (myOthers.length > 0 && enAll.length > 0) {
+            const mp = myOthers[Math.floor(Math.random() * myOthers.length)];
+            const ep = enAll[Math.floor(Math.random() * enAll.length)];
+            const tmp = tData.hand[mp];
+            const mySame = sameTileCheck(game, team);
+            tData.hand[mp] = { ...eData.hand[ep], visibleToDoctor: mySame };
+            eData.hand[ep] = { ...tmp, visibleToDoctor: sameTileCheck(game, enemy) };
+            game.lastCardBanner = {
+              id: Date.now() + Math.random(),
+              title: "你好β・交換手牌",
+              cardId: tData.hand[mp].cardId,
+              cardUid: tData.hand[mp].uid,
+              team,
+              visibleToDoc: mySame
+            };
+            game.logs.unshift(`👋 ${ROLE_META[ts.role].label} 使用「你好β」，雙方助手隨機交換 1 張牌！`);
+          }
+        }
+        if (!astP.exited && astP.pos === lm.sing && tData.objective === "touch" && !tData.objectiveDone) {
+          tData.objectiveDone = true;
+          game.logs.unshift(`🎯 【目標達成】${team === "future" ? "未來組" : "過去組"} 請全員返回起點！`);
+        }
+      } else if (cid === "reconstruct") {
+        if (docP.exited) return showToast("博士已離場！", "error");
+        game.board[docP.pos].rifts = [];
+        game.logs.unshift(`🔧 ${ROLE_META[ts.role].label} 使用「重構」修復第 ${String(docP.pos).padStart(2, "0")} 格裂痕！`);
+        if (docP.pos === lm.sing && tData.objective === "restore" && !tData.objectiveDone) {
+          tData.objectiveDone = true;
+          game.logs.unshift(`🎯 【目標達成】${team === "future" ? "未來組" : "過去組"} 請全員返回起點！`);
+        }
+      } else if (cid === "futureLoan") {
+        if (eData.lightShieldActive) {
+          game.logs.unshift(`💳 ${ROLE_META[ts.role].label} 使用「未來期貸」，被敵方「光盾」免疫！`);
+        } else {
+          const amt = Math.min(eData.money, Number(cCfg.steal) || 40);
+          eData.money -= amt;
+          tData.money += amt;
+          game.logs.unshift(`💳 ${ROLE_META[ts.role].label} 使用「未來期貸」偷取 $${amt}！`);
+        }
+      } else if (cid === "lightShield") {
+        if (tData.lightShieldActive) return showToast("「光盾」已在生效中！", "error");
+        tData.lightShieldActive = true;
+        tData.hand[handIdx].shieldActive = true;
+        ts.playsUsed++;
+        game.logs.unshift(`🛡️ ${ROLE_META[ts.role].label} 啟動「光盾」！`);
+        await saveRoomPatch({ game });
+        return;
+      }
+
+      tData.hand.splice(handIdx, 1);
+      game.discardPile.push(cid);
+      ts.playsUsed++;
+      ui.selectingMissile = false;
+      ui.pendingCardIdx = null;
+      await saveRoomPatch({ game });
+    }
+
+    async function buyShop(slotType, idx = 0) {
+      const room = ui.roomData;
+      const game = JSON.parse(JSON.stringify(room.game));
+      const ts = game.turnState;
+      const team = ROLE_META[ts.role].team;
+      const tData = game.teams[team];
+      const same = sameTileCheck(game, team);
+
+      let boughtId = null;
+      if (slotType === "fixedExplore") {
+        if (tData.shop.fixedExploreBought) return showToast("本回合探勘已限購 1 張！", "error");
+        const price = Number(game.config.cards.explore.price) || 20;
+        if (tData.money < price) return showToast(`資金不足 (需 $${price})！`, "error");
+        tData.money -= price;
+        tData.shop.fixedExploreBought = true;
+        boughtId = "explore";
+        ui.shopRefillSlot = "fixedExplore";
+      } else {
+        const cid = tData.shop.randomSlots[idx];
+        if (!cid) return showToast("此欄位無牌。", "error");
+        const price = Number(game.config.cards[cid].price) || 20;
+        if (tData.money < price) return showToast(`資金不足 (需 $${price})！`, "error");
+        tData.money -= price;
+        tData.shop.randomSlots.splice(idx, 1);
+        boughtId = cid;
+        refillShop(game, team);
+        ui.shopRefillSlot = idx;
+      }
+
+      const uid = crypto.randomUUID();
+      tData.hand.push({ uid, cardId: boughtId, visibleToDoctor: same });
+      game.lastCardBanner = {
+        id: Date.now() + Math.random(),
+        title: "商店購入",
+        cardId: boughtId,
+        cardUid: uid,
+        team,
+        visibleToDoc: same
+      };
+      game.logs.unshift(`🛒 ${ROLE_META[ts.role].label} 購買了 1 張策略卡（商店立即補牌）。`);
+      setTimeout(() => { ui.shopRefillSlot = null; }, 600);
+      await saveRoomPatch({ game });
+    }
+
+    async function discardCard(idx) {
+      const room = ui.roomData;
+      const game = JSON.parse(JSON.stringify(room.game));
+      const team = ROLE_META[game.turnState.role].team;
+      const tData = game.teams[team];
+      const c = tData.hand[idx];
+      if (!c) return;
+      if (c.shieldActive) tData.lightShieldActive = false;
+      tData.hand.splice(idx, 1);
+      game.discardPile.push(c.cardId);
+      const reward = Number(game.config.discardReward) || 10;
+      tData.money += reward;
+      game.logs.unshift(`🗑️ ${ROLE_META[game.turnState.role].label} 棄牌獲得 $${reward}。`);
+      if (tData.hand.length <= 5 && ui.activeModal === "discard") ui.activeModal = null;
+      await saveRoomPatch({ game });
+    }
+
+    async function endAssistantTurn() {
+      const room = ui.roomData;
+      const game = JSON.parse(JSON.stringify(room.game));
+      const team = ROLE_META[game.turnState.role].team;
+      if (game.teams[team].hand.length > 5) {
+        ui.activeModal = "discard";
+        render();
+        return showToast("手牌上限為 5 張，請先棄牌！", "error");
+      }
+      ui.selectingMissile = false;
+      advanceTurn(game);
+      await saveRoomPatch({ game });
+    }
+
+    // =========================================================================
+    // 11. SPACETIME TURBULENCE (2..12 CYCLIC SHIFT)
+    // =========================================================================
+    async function triggerTurbulence() {
+      const room = ui.roomData;
+      const game = JSON.parse(JSON.stringify(room.game));
+      if (game.phase !== "turbulence") return;
+
+      const tick = Math.floor(Math.random() * 12) + 1;
+      const q = Math.ceil(tick / 3);
+      const dir = q <= 2 ? -1 : 1; // 未來(-1) / 過去(+1)
+      const base = (q === 1 || q === 3) ? 1 : 2;
+      const total = base * game.turbulenceMultiplier;
+      const dirStr = dir === -1 ? "未來 (▲)" : "過去 (▼)";
+
+      const label = `刻度 ${tick} (Q${q}) → 向${dirStr}滾動 ${base}×${game.turbulenceMultiplier} = ${total} 格！`;
+      game.lastSpin = {
+        id: Date.now() + Math.random(),
+        tick,
+        quadrant: q,
+        purpose: "turbulence",
+        title: "時空紊亂轉盤",
+        actorName: "時空異常",
+        resultText: label
+      };
+      game.logs.unshift(`🌀 時空紊亂：${label}`);
+
+      const shift = (pos) => {
+        if (pos === 1 || pos === 13) return pos;
+        return (((pos - 2) + dir * total) % 11 + 11) % 11 + 2;
+      };
+
+      const nb = {};
+      for (let i = 1; i <= 13; i++) {
+        nb[i] = { index: i, rifts: (i === 1 || i === 13) ? [...game.board[i].rifts] : [], startProtectionTeam: null };
+      }
+      for (let i = 2; i <= 12; i++) nb[shift(i)].rifts.push(...game.board[i].rifts);
+      game.board = nb;
+
+      for (const pid of Object.keys(game.pieces)) {
+        const p = game.pieces[pid];
+        if (!p.exited && p.pos >= 2 && p.pos <= 12) p.pos = shift(p.pos);
+      }
+
+      if (game.rebelRole && game.rebelObjective === "egoism") {
+        const rTeam = ROLE_META[game.rebelRole].team;
+        if (game.teams[rTeam].money >= (Number(game.config.egoismMoney) || 200)) game.egoismCounter++;
+        else game.egoismCounter = 0;
+      }
+
+      checkRebelWin(game);
+
+      if (!game.winner) {
+        game.round++;
+        game.turbulenceMultiplier = 1;
+        game.teams.future.efficiencyActive = false;
+        game.teams.past.efficiencyActive = false;
+        game.assistantMovedThisRound = { future: false, past: false };
+        game.assistantLockedThisRound = { future: false, past: false };
+        game.phase = "turn";
+        game.turnIndex = 0;
+        const r0 = game.turnOrder[0];
+        game.turnState = makeTurnState(r0, sameTileCheck(game, ROLE_META[r0].team));
+        if (ROLE_META[r0].type === "ast") startAstDraw(game, ROLE_META[r0].team);
+      }
+
+      await saveRoomPatch({ game });
+    }
+
+    async function returnToLobby() {
+      const room = ui.roomData;
+      if (!room || room.hostUid !== currentUser.uid) return;
+      ui.activeModal = null;
+      ui.selectingMissile = false;
+      await saveRoomPatch({ status: "lobby", game: null });
+    }
+
+    // =========================================================================
+    // 12. RENDER ENGINE (ENTRY, LOBBY, DESKTOP & MOBILE GAME VIEWS)
+    // =========================================================================
+    function render() {
+      const app = document.getElementById("app");
+      if (!ui.roomData) {
+        app.innerHTML = renderEntry();
+      } else if (ui.roomData.status === "lobby") {
+        app.innerHTML = renderLobby(ui.roomData);
+      } else {
+        app.innerHTML = renderGame(ui.roomData);
+      }
+      renderTaskbars();
+      renderModal();
+    }
+
+    function renderEntry() {
+      return `
+        <div class="w95-win" style="max-width:540px; margin:24px auto;">
+          <div class="w95-title">
+            <span>⏳ SPACETIME_TURBULENCE.EXE — 時空紊流</span>
+            <span class="font-pixel-num" style="font-size:9px;">WIN95</span>
+          </div>
+          <div class="p-3 flex flex-col gap-3">
+            <div class="w95-term p-3 text-center">
+              <div style="font-size:24px; font-weight:700; letter-spacing:4px;">時 空 紊 流</div>
+              <div class="text-xs mt-2">墨綠復古系統 × 直向像素軌道 × 2v2 隱藏反叛者</div>
+            </div>
+            <div class="w95-sunken p-2 flex flex-col gap-1">
+              <label class="text-xs font-bold">1. 輸入你的玩家暱稱：</label>
+              <input type="text" maxlength="14" value="${escapeHtml(ui.nickname)}" oninput="window._setNick(this.value)" class="w95-input w-full" />
+            </div>
+            <div class="grid-2">
+              <div class="w95-sunken p-2 flex flex-col justify-between gap-2">
+                <div class="text-xs font-bold">建立線上對戰房</div>
+                <button class="w95-btn w95-btn-future w-full" onclick="window._createRoom(false)">＋ 建立房間 (房主)</button>
+                <button class="w95-btn w-full text-xs" onclick="window._createRoom(true)">💻 本機單人測試</button>
+              </div>
+              <div class="w95-sunken p-2 flex flex-col justify-between gap-2">
+                <div class="text-xs font-bold">加入現有房間</div>
+                <input type="text" maxlength="4" placeholder="4碼房號" value="${escapeHtml(ui.roomCodeInput)}" oninput="window._setCode(this.value)" class="w95-input w-full text-center font-pixel-num" style="text-transform:uppercase;" />
+                <button class="w95-btn w95-btn-past w-full" onclick="window._joinRoom()">→ 加入房間</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLobby(room) {
+      const isHost = currentUser && room.hostUid === currentUser.uid;
+      const cfg = room.config;
+      return `
+        <div class="flex flex-col gap-3" style="max-width:980px; margin:0 auto; padding-bottom:56px;">
+          <div class="w95-win">
+            <div class="w95-title">
+              <span>🖥️ 任務簡報大廳 — 房號：${room.code}</span>
+              <div class="flex gap-1">
+                <button class="w95-btn" style="min-height:24px; padding:2px 6px; font-size:11px;" onclick="window._copyCode('${room.code}')">複製房號</button>
+                <button class="w95-btn" style="min-height:24px; padding:2px 6px; font-size:11px;" onclick="window._leaveRoom()">離開</button>
+              </div>
+            </div>
+            <div class="p-3 flex flex-col gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="font-bold text-sm">選擇陣營與職位 (未來組=亮橘 / 過去組=深藍)</div>
+                ${isHost ? `<button class="w95-btn text-xs" onclick="window._fillTest()">🤖 填補空位 (單機/測試模式)</button>` : ""}
+              </div>
+              <div class="grid-4-resp">
+                ${Object.values(ROLE_META).map((r) => {
+                  const occ = room.seats[r.id];
+                  const isMe = occ && currentUser && occ.uid === currentUser.uid;
+                  const btnCls = r.team === "future" ? "w95-btn-future" : "w95-btn-past";
+                  return `
+                    <div class="w95-sunken p-2 flex flex-col justify-between gap-2">
+                      <div>
+                        <span class="pawn-chip ${r.chipClass}">${PIXEL_ICONS[r.type]} ${r.label}</span>
+                        <div class="text-xs mt-2 font-bold">${occ ? escapeHtml(occ.name) : "（空位）"}</div>
+                      </div>
+                      <button class="w95-btn ${isMe ? btnCls : ''} w-full text-xs" onclick="window._selectSeat('${r.id}')" ${occ && !isMe ? "disabled" : ""}>
+                        ${isMe ? "已入座" : (occ ? "已滿" : "入座")}
+                      </button>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+              <div class="flex justify-between items-center">
+                <button class="w95-btn text-xs" onclick="window._toggleConsole()">⚙️ ${ui.consoleOpen ? "收合" : "展開"}房主平衡主控台 (v1)</button>
+                ${isHost ? `<button class="w95-btn w95-btn-green" style="padding:8px 20px;" onclick="window._startGame()">▶ 開始遊戲</button>` : `<span class="text-xs font-bold">等待房主開始...</span>`}
+              </div>
+            </div>
+          </div>
+
+          ${ui.consoleOpen ? `
+            <div class="w95-win">
+              <div class="w95-title">
+                <span>⚙️ 房主平衡測試主控台 (預設 v1 數值)</span>
+                ${isHost ? `<button class="w95-btn" style="min-height:22px; padding:1px 6px; font-size:11px;" onclick="window._resetCfg()">重設 v1</button>` : ""}
+              </div>
+              <div class="p-3 flex flex-col gap-2 text-xs">
+                <div class="grid-4-resp">
+                  ${numField("棄牌收益 $", "discardReward", cfg.discardReward, isHost)}
+                  ${numField("反叛者機率 %", "rebelChance", cfg.rebelChance, isHost)}
+                  ${numField("利己主義金額", "egoismMoney", cfg.egoismMoney, isHost)}
+                  ${numField("利己主義回合", "egoismRounds", cfg.egoismRounds, isHost)}
+                  ${numField("摧毀裂痕數", "destroyRiftCount", cfg.destroyRiftCount, isHost)}
+                  ${numField("黑洞倍率", "blackholeMult", cfg.blackholeMult, isHost)}
+                  ${numField("裂痕耗油上限", "riftChainCap", cfg.riftChainCap, isHost)}
+                  <div>
+                    <div class="font-bold">裂痕計算法</div>
+                    <select class="w95-input w-full text-xs" ${!isHost ? "disabled" : ""} onchange="window._updateCfg('riftCalcMode', this.value)">
+                      <option value="strict" ${cfg.riftCalcMode === "strict" ? "selected" : ""}>嚴格(+1/+2/+3)</option>
+                      <option value="pdf_example" ${cfg.riftCalcMode === "pdf_example" ? "selected" : ""}>PDF範例(2油/3油)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid-4-resp mt-2">
+                  ${Object.entries(cfg.cards).map(([cid, c]) => `
+                    <div class="w95-sunken p-2 flex flex-col gap-1">
+                      <div class="font-bold">${c.name}</div>
+                      <div class="grid-2">
+                        ${numField("售價", `cards.${cid}.price`, c.price, isHost)}
+                        ${numField("張數", `cards.${cid}.count`, c.count, isHost)}
+                        ${c.gain !== undefined ? numField("收益", `cards.${cid}.gain`, c.gain, isHost) : ""}
+                        ${c.knockback !== undefined ? numField("炸退", `cards.${cid}.knockback`, c.knockback, isHost) : ""}
+                        ${c.steal !== undefined ? numField("偷取", `cards.${cid}.steal`, c.steal, isHost) : ""}
+                      </div>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    function numField(label, path, val, editable) {
+      return `
+        <div>
+          <div class="font-bold" style="font-size:11px;">${label}</div>
+          <input type="number" min="0" value="${val}" ${!editable ? "disabled" : ""} onchange="window._updateCfg('${path}', Number(this.value))" class="w95-input w-full text-xs" style="padding:3px 5px;" />
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 13. MAIN GAME SCREEN (DESKTOP 3-COL + MOBILE 4-TAB)
+    // =========================================================================
+    function renderGame(room) {
+      const game = room.game;
+      const myRole = getMyRole(room);
+      const isHost = currentUser && room.hostUid === currentUser.uid;
+      const activeRole = game.phase === "turn" ? game.turnOrder[game.turnIndex] : null;
+      const isMyTurn = myRole && activeRole === myRole;
+      const canSpinTurb = game.phase === "turbulence" && (isHost || myRole === game.turnOrder[0]);
+
+      const mapWindowHtml = renderVerticalMapWindow(room, game, isHost);
+      const futureBannerFull = renderTeamPanel(room, game, "future", myRole, activeRole, false);
+      const pastBannerFull = renderTeamPanel(room, game, "past", myRole, activeRole, false);
+      const futureBannerMini = renderTeamPanel(room, game, "future", myRole, activeRole, true);
+      const pastBannerMini = renderTeamPanel(room, game, "past", myRole, activeRole, true);
+      const wheelWidgetHtml = renderWheelWidget(game);
+      const controlsHtml = renderControlsWindow(game, myRole, activeRole, isMyTurn, canSpinTurb);
+      const handShopHtml = renderHandAndShopWindow(game, myRole, activeRole, isMyTurn);
+      const logWindowHtml = renderLogWindow(game, isHost);
+
+      // Mobile Sticky Top Bar
+      const mobileTopBar = `
+        <div class="w95-win mb-2">
+          <div class="w95-title" style="font-size:12px;">
+            <span>房號:${room.code} | 第${game.round}輪(${game.turbulenceMultiplier}x)</span>
+            <button class="w95-btn" style="min-height:22px; padding:1px 6px; font-size:11px;" onclick="window._copyCode('${room.code}')">複製</button>
+          </div>
+          <div class="p-2 flex flex-wrap items-center justify-between gap-1 text-xs">
+            <div>目前：<b style="color:#9e3b00;">${game.phase === "turbulence" ? "🌀 時空紊亂" : ROLE_META[activeRole].label}</b></div>
+            <div>你：<b>${myRole ? ROLE_META[myRole].label : "觀戰"}</b></div>
+          </div>
+          ${room.testMode && isHost ? `
+            <div class="p-2 pt-0 flex flex-wrap gap-1">
+              ${Object.values(ROLE_META).map((r) => `
+                <button class="w95-btn ${ui.localRoleOverride === r.id ? (r.team === 'future' ? 'w95-btn-future' : 'w95-btn-past') : ''}" style="min-height:26px; padding:2px 6px; font-size:11px;" onclick="window._switchRole('${r.id}')">${r.label}</button>
+              `).join("")}
+            </div>
+          ` : ""}
+        </div>
+      `;
+
+      // Mobile Contextual Action Bar on Map Tab (so Doctor can spin/move/undo right next to the map!)
+      const showMobileQuickBar = (game.phase === "turbulence" && canSpinTurb) ||
+                                 (isMyTurn && ROLE_META[activeRole].type === "doc") ||
+                                 ui.selectingMissile;
+
+      let mobileTabBody = "";
+      if (ui.mobileTab === "map") {
+        mobileTabBody = `
+          ${futureBannerMini}
+          <div class="mt-2">${mapWindowHtml}</div>
+          <div class="mt-2">${pastBannerMini}</div>
+          ${showMobileQuickBar ? `<div class="mt-2">${controlsHtml}</div>` : ""}
+        `;
+      } else if (ui.mobileTab === "hand") {
+        mobileTabBody = `${handShopHtml}`;
+      } else if (ui.mobileTab === "wheel") {
+        mobileTabBody = `
+          <div class="flex flex-col gap-2">
+            ${wheelWidgetHtml}
+            ${futureBannerFull}
+            ${pastBannerFull}
+          </div>
+        `;
+      } else {
+        mobileTabBody = `
+          <div class="flex flex-col gap-2">
+            ${logWindowHtml}
+            <div class="w95-win p-2 flex flex-wrap gap-2">
+              <button class="w95-btn flex-1" onclick="window._openRules()">📖 規則書</button>
+              <button class="w95-btn flex-1" onclick="window._toggleCRT()">CRT: ${ui.crtOn ? "ON" : "OFF"}</button>
+              <button class="w95-btn flex-1" onclick="window._leaveRoom()">🚪 離開房間</button>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <!-- DESKTOP 3-COLUMN LAYOUT -->
+        <div class="desktop-layout">
+          <div class="flex flex-col gap-2">
+            ${wheelWidgetHtml}
+            ${controlsHtml}
+            ${renderRebelBox(game, myRole)}
+          </div>
+          <div class="flex flex-col gap-2">
+            ${futureBannerFull}
+            ${mapWindowHtml}
+            ${pastBannerFull}
+          </div>
+          <div class="flex flex-col gap-2">
+            ${handShopHtml}
+            ${logWindowHtml}
+          </div>
+        </div>
+
+        <!-- MOBILE 4-TAB LAYOUT -->
+        <div class="mobile-layout">
+          ${mobileTopBar}
+          ${renderRebelBox(game, myRole)}
+          ${mobileTabBody}
+        </div>
+      `;
+    }
+
+    function renderVerticalMapWindow(room, game, isHost) {
+      return `
+        <div class="w95-win">
+          <div class="w95-title">
+            <span>🗺️ 13格直向時空軌道</span>
+            <span class="font-pixel-num" style="font-size:9px;">RIFT MAX:${getMaxRiftChain(game.board)}</span>
+          </div>
+          <div class="p-2" style="background:#082d26;">
+            ${ui.selectingMissile ? `
+              <div class="w95-win mb-2 p-2 flex items-center justify-between" style="background:#ffea00;">
+                <span class="text-xs font-bold">🚀 導彈瞄準：點擊下方任一格 (01~13)！</span>
+                <button class="w95-btn" style="min-height:24px; padding:2px 8px; font-size:11px;" onclick="window._cancelMissile()">取消</button>
+              </div>
+            ` : ""}
+
+            <div class="w95-title w95-title-future justify-center mb-2 font-bold">▲ 未 來 (FUTURE) ▲</div>
+
+            <div>
+              ${Array.from({ length: 13 }, (_, i) => renderMapRow(game, i + 1)).join("")}
+            </div>
+
+            <div class="w95-title w95-title-past justify-center mt-2 font-bold">▼ 過 去 (PAST) ▼</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMapRow(game, idx) {
+      const tile = game.board[idx];
+      const hasRift = tile.rifts.length > 0;
+      const nextRift = idx < 13 && game.board[idx + 1].rifts.length > 0;
+      const chain = hasRift ? getRiftChainLengthAt(game.board, idx) : 0;
+      const cost = hasRift ? getExitFuelCost(game, idx, null) : 1;
+
+      let slotCls = "";
+      let label = "";
+      if (idx === 1) { slotCls = "slot-future-sing"; label = "未來特異點"; }
+      else if (idx === 6) { slotCls = "slot-past-start"; label = "過去組起點"; }
+      else if (idx === 8) { slotCls = "slot-future-start"; label = "未來組起點"; }
+      else if (idx === 13) { slotCls = "slot-past-sing"; label = "過去特異點"; }
+
+      const pawnsHere = Object.keys(game.pieces).filter((p) => !game.pieces[p].exited && game.pieces[p].pos === idx);
+      const clickAttr = ui.selectingMissile ? `onclick="window._confirmMissile(${idx})"` : "";
+
+      return `
+        <div class="map-track-row">
+          <div class="map-slot-num">${String(idx).padStart(2, "0")}</div>
+          <div ${clickAttr} class="map-slot-body ${slotCls} ${hasRift ? 'slot-rift' : ''} ${ui.selectingMissile ? 'missile-target' : ''}">
+            ${hasRift ? PIXEL_ICONS.riftCrack : ""}
+            <div style="position:relative; z-index:4; display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+              ${label ? `<span class="font-bold text-xs">${label}</span>` : ""}
+              ${hasRift ? `<span style="background:#000000; color:#ea80fc; border:1px solid #d500f9; padding:1px 4px; font-size:11px; font-weight:700;">⚡裂痕${chain > 1 ? `×${chain}` : ""}(耗油:${cost})</span>` : ""}
+              ${tile.startProtectionTeam ? `<span style="background:#071f1a; color:#4dff91; padding:1px 4px; font-size:10px;">🛡️開局保護</span>` : ""}
+            </div>
+            <div style="position:relative; z-index:4; display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+              ${pawnsHere.map((pid) => {
+                const m = ROLE_META[pid];
+                return `<span class="pawn-chip ${m.chipClass}">${PIXEL_ICONS[m.type]} ${m.label}</span>`;
+              }).join("")}
+            </div>
+          </div>
+          ${hasRift && nextRift ? `<div class="rift-chain-link"></div>` : ""}
+        </div>
+      `;
+    }
+
+    function renderTeamPanel(room, game, team, myRole, activeRole, compact) {
+      const t = game.teams[team];
+      const isF = team === "future";
+      const docId = `${team}_doc`, astId = `${team}_ast`;
+      const myTeam = myRole ? ROLE_META[myRole].team : null;
+      const isMyRebel = myRole && game.rebelRole === myRole;
+      const canSeeGoal = (myTeam === team) && !isMyRebel;
+      const isViewerDoc = myRole === docId;
+      const isViewerAst = myRole === astId;
+
+      if (compact) {
+        return `
+          <div class="w95-win">
+            <div class="w95-title ${isF ? 'w95-title-future' : 'w95-title-past'}" style="font-size:12px;">
+              <span>${isF ? "未來組 (亮橘)" : "過去組 (深藍)"} | 💰$${t.money}</span>
+              <span>${t.objectiveDone ? "✅返航中" : "⏳前往特異點"} | 手牌:${t.hand.length}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="w95-win">
+          <div class="w95-title ${isF ? 'w95-title-future' : 'w95-title-past'}">
+            <span>${isF ? "▲ 未來組 (起點08 → 特異點01)" : "▼ 過去組 (起點06 → 特異點13)"}</span>
+            <span class="font-pixel-num" style="font-size:10px;">$${t.money}</span>
+          </div>
+          <div class="p-2 flex flex-col gap-2 text-xs">
+            <div class="flex flex-wrap justify-between gap-1">
+              <div>
+                <span class="pawn-chip ${ROLE_META[docId].chipClass}">${ROLE_META[docId].label}</span>
+                <b>${escapeHtml(room.seats[docId]?.name || "")}</b>(${game.pieces[docId].exited ? "離場" : `格${String(game.pieces[docId].pos).padStart(2, "0")}`})
+              </div>
+              <div>
+                <span class="pawn-chip ${ROLE_META[astId].chipClass}">${ROLE_META[astId].label}</span>
+                <b>${escapeHtml(room.seats[astId]?.name || "")}</b>(${game.pieces[astId].exited ? "離場" : `格${String(game.pieces[astId].pos).padStart(2, "0")}`})
+              </div>
+            </div>
+
+            <div class="w95-sunken p-2">
+              <div><b>狀態：</b>${t.objectiveDone ? "✅ 已完成特異點任務，返回起點離場！" : "⏳ 前往己方特異點"}
+                ${t.lightShieldActive ? " [🛡️光盾]" : ""}${t.efficiencyActive ? " [⚡高效能源]" : ""}${t.extraPlaysNextTurn > 0 ? ` [🍊橘牛+${t.extraPlaysNextTurn}]` : ""}
+              </div>
+              <div class="mt-2">
+                <b>目標卡：</b>${canSeeGoal ? `【${OBJECTIVES[t.objective].name}】${OBJECTIVES[t.objective].desc}` : "🔒 ??? (機密)"}
+              </div>
+            </div>
+
+            <!-- 博士可見明牌 / 蓋牌展示區 -->
+            <div class="flex flex-wrap items-center gap-1">
+              <span class="font-bold">助手手牌(${t.hand.length}/5)：</span>
+              ${t.hand.length === 0 ? `<span>無</span>` : t.hand.map((cObj) => {
+                const cMeta = game.config.cards[cObj.cardId];
+                const showFace = isViewerAst || (isViewerDoc && cObj.visibleToDoctor);
+                const animCls = cObj.uid === ui.newCardUid ? "anim-card-in" : "";
+                if (!showFace) {
+                  return `<span class="card-back-pixel ${animCls}" style="padding:2px 6px; font-size:11px; font-weight:700;">[蓋牌]</span>`;
+                }
+                return `<span class="w95-sunken ${animCls}" style="padding:2px 6px; font-size:11px; font-weight:700; background:${cObj.shieldActive ? '#b3e5fc' : '#ffffff'};">${cMeta.name}${cObj.visibleToDoctor ? "(明)" : "(盲)"}</span>`;
+              }).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWheelWidget(game) {
+      return `
+        <div class="w95-win">
+          <div class="w95-title">
+            <span>🎡 時空轉盤 (12刻 / 4象限)</span>
+            <span class="font-pixel-num" style="font-size:9px;">R${game.round} ${game.turbulenceMultiplier}X</span>
+          </div>
+          <div class="p-2 flex flex-col items-center gap-2">
+            ${buildWheelSVGMarkup("wheel-rotor-inline")}
+            <div class="w95-term w-full p-2 text-center text-xs">
+              ${game.lastSpin ? escapeHtml(game.lastSpin.resultText) : "等待轉盤啟動..."}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRebelBox(game, myRole) {
+      if (!myRole || game.rebelRole !== myRole) return "";
+      const ro = REBEL_OBJECTIVES[game.rebelObjective];
+      return `
+        <div class="w95-win mb-2" style="border-color:#d500f9;">
+          <div class="w95-title" style="background:#4a148c;"><span>🕵️ 你的隱藏身分：反叛者！</span></div>
+          <div class="p-2 text-xs">
+            <b>反叛目標【${ro.name}】：</b>${ro.desc}
+            ${game.rebelObjective === "egoism" ? `<div class="mt-1 font-bold">目前進度：${game.egoismCounter} / ${game.config.egoismRounds} 回合</div>` : ""}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderControlsWindow(game, myRole, activeRole, isMyTurn, canSpinTurb) {
+      if (game.phase === "turbulence") {
+        return `
+          <div class="w95-win">
+            <div class="w95-title"><span>🌀 時空紊亂階段</span></div>
+            <div class="p-3 text-center flex flex-col gap-2">
+              <div class="text-xs font-bold">第 ${game.round} 輪結束！目前引力波倍率：${game.turbulenceMultiplier}x</div>
+              <button class="w95-btn w95-btn-green w-full" onclick="window._triggerTurb()" ${!canSpinTurb ? "disabled" : ""}>
+                🎡 轉動時空紊亂轉盤！
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      const ts = game.turnState;
+      if (ROLE_META[activeRole].type === "doc") {
+        const team = ROLE_META[activeRole].team;
+        const canUndo = isMyTurn && ts.moveStack && ts.moveStack.length > 0;
+        const canEnd = isMyTurn && ts.fuelRolled !== null && !hasValidDoctorMove(game);
+
+        return `
+          <div class="w95-win">
+            <div class="w95-title ${team === 'future' ? 'w95-title-future' : 'w95-title-past'}">
+              <span>🕹️ 博士行動：${ROLE_META[activeRole].label}</span>
+              <span class="font-pixel-num" style="font-size:10px;">FUEL:${ts.fuelRolled === null ? "?" : ts.fuelLeft}</span>
+            </div>
+            <div class="p-2 flex flex-col gap-2 text-xs">
+              <div class="w95-term p-2">
+                ${ts.sameTileAtStart ? "✓ 開局同格：可自由分配兩顆棋子燃料" : "⚠ 開局不同格：本回合僅能移動單一棋子"}
+              </div>
+              ${ts.fuelRolled === null ? `
+                <button class="w95-btn w95-btn-green w-full" onclick="window._spinDoc()" ${!isMyTurn ? "disabled" : ""}>
+                  🎡 轉動轉盤 (決定 1~4 燃料)
+                </button>
+              ` : `
+                ${[`${team}_doc`, `${team}_ast`].map((pid) => {
+                  const p = game.pieces[pid];
+                  const m = ROLE_META[pid];
+                  const cost = p.exited ? 0 : getExitFuelCost(game, p.pos, team);
+                  const last = ts.moveStack.length > 0 ? ts.moveStack[ts.moveStack.length - 1] : null;
+                  const backUp = last && last.pawn === pid && last.from === p.pos - 1;
+                  const backDown = last && last.pawn === pid && last.from === p.pos + 1;
+                  const lockedSplit = !ts.sameTileAtStart && ts.lockedPiece && ts.lockedPiece !== pid;
+                  const lockedWorm = pid.endsWith("_ast") && game.assistantLockedThisRound[team];
+                  const canMove = isMyTurn && !p.exited && !lockedSplit && !lockedWorm;
+                  return `
+                    <div class="w95-sunken p-2 flex flex-col gap-1">
+                      <div class="flex justify-between items-center">
+                        <span class="pawn-chip ${m.chipClass}">${m.label}</span>
+                        <b>${p.exited ? "🏁已離場" : `格${String(p.pos).padStart(2, "0")} (移出${cost}油)`}</b>
+                      </div>
+                      <div class="grid-2">
+                        <button class="w95-btn ${backUp ? 'w95-btn-future' : ''}" onclick="window._movePiece('${pid}', -1)" ${(!canMove && !backUp) || p.pos <= 1 || (!backUp && ts.fuelLeft < cost) ? "disabled" : ""}>
+                          ${backUp ? "↩️ 悔步(退油)" : "▲ 往未來"}
+                        </button>
+                        <button class="w95-btn ${backDown ? 'w95-btn-future' : ''}" onclick="window._movePiece('${pid}', 1)" ${(!canMove && !backDown) || p.pos >= 13 || (!backDown && ts.fuelLeft < cost) ? "disabled" : ""}>
+                          ${backDown ? "↩️ 悔步(退油)" : "▼ 往過去"}
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+                <div class="grid-2">
+                  <button class="w95-btn text-xs" onclick="window._undoDoc()" ${!canUndo ? "disabled" : ""}>↩️ 悔步(退還燃料)</button>
+                  <button class="w95-btn text-xs" onclick="window._resetDoc()" ${!canUndo ? "disabled" : ""}>🔄 重置本回合移動</button>
+                </div>
+                <button class="w95-btn w95-btn-green w-full" onclick="window._endDoc()" ${!canEnd ? "disabled" : ""}>
+                  ✅ 確認結束移動
+                </button>
+              `}
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="w95-win">
+          <div class="w95-title"><span>🕹️ 助手行動：${ROLE_META[activeRole].label}</span></div>
+          <div class="p-2 text-xs flex flex-col gap-2">
+            <div>出牌進度：<b>${ts.playsUsed} / ${ts.maxPlays}</b></div>
+            <button class="w95-btn w95-btn-green w-full" onclick="window._endAst()" ${!isMyTurn ? "disabled" : ""}>
+              ✅ 結束助手回合
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHandAndShopWindow(game, myRole, activeRole, isMyTurn) {
+      const myTeam = myRole ? ROLE_META[myRole].team : "future";
+      const isAstTurn = game.phase === "turn" && ROLE_META[activeRole].type === "ast";
+      const canActAst = isMyTurn && isAstTurn;
+      const t = game.teams[myTeam];
+      const expPrice = game.config.cards.explore.price;
+
+      return `
+        <div class="w95-win">
+          <div class="w95-title ${myTeam === 'future' ? 'w95-title-future' : 'w95-title-past'}">
+            <span>🃏 手牌與卡牌商店 (${myTeam === "future" ? "未來組" : "過去組"})</span>
+            <span class="font-pixel-num" style="font-size:10px;">$${t.money}</span>
+          </div>
+          <div class="p-2 flex flex-col gap-2 text-xs">
+            <!-- 卡牌商店 -->
+            <div class="w95-sunken p-2 flex flex-col gap-2">
+              <div class="font-bold">🛒 獨立卡牌商店 (購買後立即補牌)</div>
+              <div class="grid-3">
+                <div class="w95-win p-1 text-center flex flex-col justify-between gap-1 ${ui.shopRefillSlot === 'fixedExplore' ? 'anim-shop-refill' : ''}">
+                  <div class="font-bold">探勘</div>
+                  <div style="font-size:10px;">限購1張</div>
+                  <button class="w95-btn w95-btn-green w-full" style="min-height:28px; font-size:11px;" onclick="window._buyShop('fixedExplore')" ${!canActAst || t.shop.fixedExploreBought || t.money < expPrice ? "disabled" : ""}>
+                    ${t.shop.fixedExploreBought ? "已售" : `$${expPrice}`}
+                  </button>
+                </div>
+                ${t.shop.randomSlots.map((cid, idx) => {
+                  const price = game.config.cards[cid].price;
+                  return `
+                    <div class="w95-win p-1 text-center flex flex-col justify-between gap-1 ${ui.shopRefillSlot === idx ? 'anim-shop-refill' : ''}">
+                      <div class="font-bold" style="color:#002b80;">[蓋牌]</div>
+                      <div style="font-size:10px;">${ui.shopRefillSlot === idx ? "✨補牌!" : "不限次"}</div>
+                      <button class="w95-btn w95-btn-green w-full" style="min-height:28px; font-size:11px;" onclick="window._buyShop('random', ${idx})" ${!canActAst || t.money < price ? "disabled" : ""}>
+                        $${price}
+                      </button>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+
+            <!-- 助手手牌操作區 -->
+            ${myRole && ROLE_META[myRole].type === "ast" ? `
+              <div class="flex flex-col gap-1">
+                <div class="flex justify-between items-center font-bold">
+                  <span>我的策略手牌 (${t.hand.length}/5)</span>
+                  ${canActAst ? `<button class="w95-btn w95-btn-green" style="min-height:26px; font-size:11px;" onclick="window._endAst()">結束回合</button>` : ""}
+                </div>
+                ${t.hand.map((cObj, idx) => {
+                  const cCfg = game.config.cards[cObj.cardId];
+                  const anim = cObj.uid === ui.newCardUid ? "anim-card-in" : "";
+                  return `
+                    <div class="w95-sunken p-2 flex items-center justify-between gap-2 ${anim}">
+                      <div style="min-width:0;">
+                        <div class="font-bold">${cCfg.name} ${cObj.shieldActive ? "🛡️" : ""}</div>
+                        <div style="font-size:11px; color:#333;">${cCfg.desc}</div>
+                      </div>
+                      <button class="w95-btn w95-btn-future" style="flex-shrink:0;" onclick="window._playCard(${idx})" ${!canActAst || cObj.shieldActive || game.turnState.playsUsed >= game.turnState.maxPlays ? "disabled" : ""}>
+                        ${cObj.shieldActive ? "生效中" : "使用"}
+                      </button>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            ` : `<div class="w95-sunken p-2 text-center">只有助手能操作手牌與購買商店；博士可在上下隊伍欄檢視同格明牌與蓋牌。</div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLogWindow(game, isHost) {
+      return `
+        <div class="w95-win">
+          <div class="w95-title">
+            <span>📜 系統終端戰報 (牌庫:${game.deck.length})</span>
+            ${isHost ? `<button class="w95-btn" style="min-height:20px; padding:1px 6px; font-size:10px;" onclick="window._returnLobby()">回大廳</button>` : ""}
+          </div>
+          <div class="p-2">
+            <div class="w95-term p-2 text-xs" style="height:190px; overflow-y:auto;">
+              ${game.logs.slice(0, 35).map((l) => `<div style="border-bottom:1px solid #0b3d33; padding:3px 0;">&gt; ${escapeHtml(l)}</div>`).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTaskbars() {
+      const dt = document.getElementById("desktop-taskbar");
+      const mt = document.getElementById("mobile-taskbar");
+      const room = ui.roomData;
+      const myRole = getMyRole(room);
+
+      // Desktop Taskbar
+      dt.innerHTML = `
+        <div class="flex items-center gap-2">
+          <button class="w95-btn" style="min-height:28px; padding:2px 8px;" onclick="window._openRules()">⊞ 規則書</button>
+          <button class="w95-btn" style="min-height:28px; padding:2px 8px;" onclick="window._toggleCRT()">CRT: ${ui.crtOn ? "ON" : "OFF"}</button>
+          <div class="w95-sunken px-2 text-xs font-bold" style="padding:3px 8px;">
+            ${room ? `房號:${room.code} | 身分:${myRole ? ROLE_META[myRole].label : "觀戰"}` : (isLocalFallback ? "本機模式" : "線上就緒")}
+          </div>
+          ${room && room.testMode && room.hostUid === currentUser?.uid ? `
+            <div class="flex items-center gap-1">
+              ${Object.values(ROLE_META).map((r) => `
+                <button class="w95-btn ${ui.localRoleOverride === r.id ? (r.team === 'future' ? 'w95-btn-future' : 'w95-btn-past') : ''}" style="min-height:26px; padding:2px 6px; font-size:11px;" onclick="window._switchRole('${r.id}')">${r.label}</button>
+              `).join("")}
+            </div>
+          ` : ""}
+        </div>
+        <div id="dt-clock" class="w95-term font-pixel-num" style="padding:4px 8px; font-size:10px;">${new Date().toTimeString().slice(0, 8)}</div>
+      `;
+
+      // Mobile 4-Tab Taskbar (only shown during game)
+      if (room && room.status === "playing" && room.game) {
+        const g = room.game;
+        const activeRole = g.phase === "turn" ? g.turnOrder[g.turnIndex] : null;
+        const isMyTurn = myRole && activeRole === myRole;
+        const mapAlert = (isMyTurn && ROLE_META[activeRole].type === "doc") || g.phase === "turbulence" || ui.selectingMissile;
+        const handAlert = isMyTurn && ROLE_META[activeRole].type === "ast";
+
+        mt.style.display = "grid";
+        const tabs = [
+          { id: "map",   label: "🗺️ 地圖", alert: mapAlert },
+          { id: "hand",  label: "🃏 手牌", alert: handAlert },
+          { id: "wheel", label: "🎡 轉盤", alert: false },
+          { id: "log",   label: "📜 紀錄", alert: false }
+        ];
+        mt.innerHTML = tabs.map((tb) => `
+          <button class="w95-btn ${ui.mobileTab === tb.id ? 'active w95-btn-green' : ''}" style="font-size:12px; padding:2px;" onclick="window._setMobTab('${tb.id}')">
+            ${tb.label} ${tb.alert ? `<span class="tab-alert-dot"></span>` : ""}
+          </button>
+        `).join("");
+      } else {
+        mt.style.display = "none";
+      }
+    }
+
+    function renderModal() {
+      const root = document.getElementById("modal-root");
+      if (!ui.activeModal) { root.innerHTML = ""; return; }
+      const room = ui.roomData;
+      const game = room?.game;
+      let html = "";
+
+      if (ui.activeModal === "discard" && game) {
+        const team = ROLE_META[game.turnState.role].team;
+        const t = game.teams[team];
+        html = `
+          <div class="w95-win" style="max-width:380px; width:100%;">
+            <div class="w95-title"><span>🗑️ 手牌超過 5 張 — 請棄牌</span></div>
+            <div class="p-3 flex flex-col gap-2 text-xs">
+              <div>每棄 1 張獲得 <b>$${game.config.discardReward}</b>：</div>
+              ${t.hand.map((c, i) => `
+                <div class="w95-sunken p-2 flex justify-between items-center">
+                  <b>${game.config.cards[c.cardId].name}</b>
+                  <button class="w95-btn w95-btn-future" onclick="window._discardCard(${i})">捨棄 (+$${game.config.discardReward})</button>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      } else if (ui.activeModal === "rules") {
+        html = `
+          <div class="w95-win" style="max-width:480px; width:100%; max-height:82dvh; display:flex; flex-direction:column;">
+            <div class="w95-title">
+              <span>📖 時空紊流 — 快速規則書</span>
+              <button class="w95-btn" style="min-height:22px; padding:0 6px;" onclick="window._closeModal()">×</button>
+            </div>
+            <div class="p-3 text-xs flex flex-col gap-2" style="overflow-y:auto; line-height:1.6;">
+              <div><b>陣營目標：</b>未來組(亮橘，起點08→特異點01)與過去組(深藍，起點06→特異點13)完成秘密目標後，雙棋子返回起點離場即獲勝。</div>
+              <div><b>博士回合：</b>轉動 12 刻/4 象限轉盤獲得 1~4 燃料。開局同格可分配雙棋步數，不同格僅能動一顆。往回走或點「悔步」皆會退還精確燃料。</div>
+              <div><b>助手回合：</b>獲得 1 張探勘（與博士同格時博士可見明牌，不同格則為蓋牌）。每回合可出 2 張卡與購買商店，手牌上限 5 張。</div>
+              <div><b>時空裂痕與紊亂：</b>紫色裂痕移出需額外燃料（串聯累加，上限+3）。每輪結束時 02~12 格隨轉盤循環滾動。</div>
+            </div>
+          </div>
+        `;
+      } else if (ui.activeModal === "victory" && game && game.winner) {
+        const w = game.winner;
+        const isHost = currentUser && room.hostUid === currentUser.uid;
+        html = `
+          <div class="w95-win" style="max-width:400px; width:100%;">
+            <div class="w95-title"><span>🏆 任務結算</span></div>
+            <div class="p-3 text-center flex flex-col gap-3">
+              <div style="font-size:20px; font-weight:700; color:#0b3d33;">
+                ${w.type === "rebel" ? "🕵️ 反叛者單獨勝利！" : `🎉 ${w.team === "future" ? "未來組" : "過去組"} 獲勝！`}
+              </div>
+              <div class="text-xs font-bold">${escapeHtml(w.reason)}</div>
+              <div class="w95-sunken p-2 text-left text-xs flex flex-col gap-1">
+                <div><b>未來組目標：</b>${OBJECTIVES[game.teams.future.objective].name}</div>
+                <div><b>過去組目標：</b>${OBJECTIVES[game.teams.past.objective].name}</div>
+                <div><b>反叛者：</b>${game.rebelRole ? `${ROLE_META[game.rebelRole].label} (${REBEL_OBJECTIVES[game.rebelObjective].name})` : "本局無反叛者"}</div>
+              </div>
+              ${isHost ? `<button class="w95-btn w95-btn-green w-full" onclick="window._returnLobby()">再來一局 (回大廳)</button>` : `<div class="text-xs">等待房主返回大廳...</div>`}
+            </div>
+          </div>
+        `;
+      }
+
+      root.innerHTML = `<div style="position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:200; display:flex; align-items:center; justify-content:center; padding:12px;">${html}</div>`;
+    }
+
+    // =========================================================================
+    // 14. GLOBAL WINDOW HANDLERS
+    // =========================================================================
+    window._setNick = (v) => { ui.nickname = v; };
+    window._setCode = (v) => { ui.roomCodeInput = v.toUpperCase(); };
+    window._createRoom = (local) => createRoom(local);
+    window._joinRoom = () => joinRoom();
+    window._leaveRoom = () => leaveRoom();
+    window._selectSeat = (r) => selectSeat(r);
+    window._fillTest = () => fillTestMode();
+    window._toggleConsole = () => { ui.consoleOpen = !ui.consoleOpen; render(); };
+    window._updateCfg = (p, v) => updateCfg(p, v);
+    window._resetCfg = async () => { await saveRoomPatch({ config: getDefaultV1Config() }); showToast("已重設為 v1 預設值。"); };
+    window._startGame = () => startGame();
+    window._returnLobby = () => returnToLobby();
+    window._spinDoc = () => spinDoctorWheel();
+    window._movePiece = (p, d) => movePiece(p, d);
+    window._undoDoc = () => undoDoctorStep();
+    window._resetDoc = () => resetDoctorMoves();
+    window._endDoc = () => endDoctorTurn();
+    window._playCard = (i) => playCard(i);
+    window._confirmMissile = (t) => playCard(ui.pendingCardIdx, t);
+    window._cancelMissile = () => { ui.selectingMissile = false; ui.pendingCardIdx = null; render(); };
+    window._buyShop = (t, i) => buyShop(t, i);
+    window._discardCard = (i) => discardCard(i);
+    window._endAst = () => endAssistantTurn();
+    window._triggerTurb = () => triggerTurbulence();
+    window._openRules = () => { ui.activeModal = "rules"; render(); };
+    window._closeModal = () => { ui.activeModal = null; render(); };
+    window._closeWheelModal = () => { document.getElementById("wheel-modal-backdrop").style.display = "none"; };
+    window._setMobTab = (t) => { ui.mobileTab = t; render(); };
+    window._switchRole = (r) => { ui.localRoleOverride = r; render(); };
+    window._toggleCRT = () => {
+      ui.crtOn = !ui.crtOn;
+      document.body.classList.toggle("crt-on", ui.crtOn);
+      render();
+    };
+    window._copyCode = (code) => {
+      const ta = document.createElement("textarea");
+      ta.value = code;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast(`已複製房號 ${code}！`);
+    };
+
+    setInterval(() => {
+      const el = document.getElementById("dt-clock");
+      if (el) el.textContent = new Date().toTimeString().slice(0, 8);
+    }, 1000);
+
+    window.onload = () => {
+      initModalWheelOnce();
+      render();
+      initFirebase();
+    };
+  </script>
+</body>
+</html>
