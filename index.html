@@ -299,6 +299,13 @@
       border-bottom: 2px solid var(--past-dark);
     }
 
+    /* 完成目標後常態化特異點（變成可滾動的普通格） */
+    .map-slot-body.slot-sing-normal {
+      background-color: #d6dfda;
+      color: #111111;
+      border: 2px dashed #0a4f42;
+    }
+
     /* 紫色時空裂痕樣式 */
     @keyframes riftGlow {
       0%, 100% { box-shadow: inset 0 0 8px #d500f9, 0 0 6px rgba(213, 0, 249, 0.55); }
@@ -453,6 +460,9 @@
     .desktop-layout {
       display: none;
     }
+    .desktop-telemetry {
+      display: none;
+    }
     .mobile-layout {
       display: block;
       padding-bottom: 62px;
@@ -476,6 +486,10 @@
     }
 
     @media (min-width: 960px) {
+      .desktop-telemetry {
+        display: block;
+        margin-bottom: 8px;
+      }
       .desktop-layout {
         display: grid;
         grid-template-columns: 300px minmax(420px, 1fr) 330px;
@@ -515,7 +529,9 @@
     .w-full { width: 100%; }
     .p-2 { padding: 8px; }
     .p-3 { padding: 12px; }
+    .mt-1 { margin-top: 4px; }
     .mt-2 { margin-top: 8px; }
+    .mb-1 { margin-bottom: 4px; }
     .mb-2 { margin-bottom: 8px; }
     .text-xs { font-size: 12px; }
     .text-sm { font-size: 14px; }
@@ -527,9 +543,11 @@
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     @media (max-width: 640px) {
       .grid-4-resp { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      .grid-2-resp { display: grid; grid-template-columns: 1fr; gap: 6px; }
     }
     @media (min-width: 641px) {
       .grid-4-resp { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+      .grid-2-resp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     }
   </style>
 </head>
@@ -611,14 +629,17 @@
         blackholeMult: 4,
         riftChainCap: 3,
         riftCalcMode: "strict", // "strict": 1格+1, 2格+2, 3格+3 (上限+3) | "pdf_example": 2格=2油, 3格=3油
+        // 節奏加速迭代開關（預設皆為 false 以符合 v1 基準）
+        flowIntoSingularity: false,        // 開關 1：地圖流動可將博士與助手沖上特異點
+        singularityNormalAfterGoal: false, // 開關 2：完成目標後該特異點變成正常格子（參與滾動）
         cards: {
           explore:     { name: "探勘",     price: 20, count: 10, gain: 30, desc: "獲得資金。停在時空裂痕上無法使用。" },
           wormhole:    { name: "迷你蟲洞", price: 50, count: 3,  desc: "助手傳送至博士格並直接結束回合（本輪若已移動過則不可用）。" },
           missile:     { name: "時空導彈", price: 50, count: 10, knockback: 2, desc: "攻擊任一格(1~13)：敵棋朝目標反方向炸退；空格或己方格產生時空裂痕。" },
           gravity:     { name: "引力波",   price: 30, count: 5,  desc: "本輪時空紊亂滾動格數倍率 +1x（可疊加至 2x, 3x, 4x...）。" },
-          orangeBull:  { name: "橘牛™",     price: 30, count: 5,  desc: "下一回合助手行動時，可多使用 1 張策略卡。" },
-          efficiency:  { name: "高效能源", price: 20, count: 5,  desc: "我方本輪移出時空裂痕格時，無需額外花費燃料。" },
-          hello:       { name: "你好β",     price: 20, count: 5,  desc: "雙方助手隨機交換彼此 1 張策略卡。" },
+          orangeBull:  { name: "橘牛™",    price: 30, count: 5,  desc: "下一回合助手行動時，可多使用 1 張策略卡。" },
+          efficiency:  { name: "高效能源", price: 20, count: 5,  desc: "我方下一次博士行動時，移出時空裂痕格無需額外花費燃料。" },
+          hello:       { name: "你好β",    price: 20, count: 5,  desc: "雙方助手隨機交換彼此 1 張策略卡。" },
           reconstruct: { name: "重構",     price: 20, count: 5,  desc: "修復我方博士所在時空格的所有異常狀態。" },
           futureLoan:  { name: "未來期貸", price: 20, count: 5,  steal: 40, desc: "偷取敵方助手的資金。" },
           lightShield: { name: "光盾",     price: 20, count: 2,  desc: "啟動後保留於手牌中（佔手牌上限5），免疫敵方直接作用策略卡。" }
@@ -684,11 +705,19 @@
     };
 
     // =========================================================================
-    // 4. UTILITIES & TOASTS
+    // 4. UTILITIES, TIMER FORMATTER & TOASTS
     // =========================================================================
     function escapeHtml(s) {
       if (s === null || s === undefined) return "";
       return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function formatElapsed(startedAt, endedAt = null) {
+      if (!startedAt) return "00:00";
+      const sec = Math.max(0, Math.floor(((endedAt || Date.now()) - startedAt) / 1000));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
     }
 
     function showToast(msg, type = "info") {
@@ -850,21 +879,20 @@
       okBtn.disabled = true;
       backdrop.style.display = "flex";
 
-      // 計算精準停止角度：tick 1 中心在 +15°，需旋轉 (360 - 15) = 345° 才會對準上方 0° 指針
       const tickCenterDeg = (spinObj.tick - 1) * 30 + 15;
       const desiredMod = (360 - tickCenterDeg + 360) % 360;
       const startDeg = ui.wheelCurrentDeg;
       const currentMod = ((startDeg % 360) + 360) % 360;
       let delta = desiredMod - currentMod;
       if (delta < 0) delta += 360;
-      const totalRotation = 1800 + delta; // 至少 5 圈 (1800°)
+      const totalRotation = 1800 + delta;
       const duration = 2200;
       const startTime = performance.now();
 
       function step(now) {
         const elapsed = now - startTime;
         const t = Math.min(1, elapsed / duration);
-        const ease = 1 - Math.pow(1 - t, 4); // Quartic ease-out
+        const ease = 1 - Math.pow(1 - t, 4);
         const deg = startDeg + totalRotation * ease;
         ui.wheelCurrentDeg = deg;
 
@@ -873,7 +901,6 @@
         if (rModal) rModal.setAttribute("transform", `rotate(${deg.toFixed(2)} 110 110)`);
         if (rInline) rInline.setAttribute("transform", `rotate(${deg.toFixed(2)} 110 110)`);
 
-        // 計算目前指針正下方的刻度 (1~12)
         const normalized = ((360 - (deg % 360)) + 360) % 360;
         const liveTick = Math.floor(normalized / 30) % 12 + 1;
         const liveQ = Math.ceil(liveTick / 3);
@@ -919,6 +946,13 @@
     // =========================================================================
     // 6. CORE RULES HELPERS
     // =========================================================================
+    function isSingularityNormal(game, slotIdx) {
+      if (!game || !game.config?.singularityNormalAfterGoal) return false;
+      if (slotIdx === 1) return !!game.teams.future.objectiveDone;
+      if (slotIdx === 13) return !!game.teams.past.objectiveDone;
+      return false;
+    }
+
     function getRiftChainLengthAt(board, idx) {
       if (!board[idx] || board[idx].rifts.length === 0) return 0;
       let l = idx, r = idx;
@@ -985,10 +1019,13 @@
       const ro = game.rebelObjective;
       if (ro === "destroy" && getMaxRiftChain(game.board) >= (Number(game.config.destroyRiftCount) || 5)) {
         game.winner = { type: "rebel", role: game.rebelRole, reason: `反叛者達成「摧毀時空」（串聯 ${getMaxRiftChain(game.board)} 格裂痕）！` };
+        game.endedAt = Date.now();
       } else if (ro === "blackhole" && game.turbulenceMultiplier >= (Number(game.config.blackholeMult) || 4)) {
         game.winner = { type: "rebel", role: game.rebelRole, reason: `反叛者達成「黑洞做成」（引力波倍率 ${game.turbulenceMultiplier}x）！` };
+        game.endedAt = Date.now();
       } else if (ro === "egoism" && game.egoismCounter >= (Number(game.config.egoismRounds) || 3)) {
         game.winner = { type: "rebel", role: game.rebelRole, reason: `反叛者達成「利己主義」（持有 ≥ $${game.config.egoismMoney} 持續 ${game.config.egoismRounds} 回合）！` };
+        game.endedAt = Date.now();
       }
     }
 
@@ -1000,7 +1037,38 @@
           team,
           reason: `${team === "future" ? "未來組" : "過去組"} 完成特異點任務並全員安全返回原時代！`
         };
+        game.endedAt = Date.now();
       }
+    }
+
+    function onObjectiveCompleted(game, team) {
+      const tData = game.teams[team];
+      if (tData.objectiveDone) return;
+      tData.objectiveDone = true;
+
+      if (!game.milestones) game.milestones = { futureGoal: null, pastGoal: null };
+      const mKey = team === "future" ? "futureGoal" : "pastGoal";
+      if (!game.milestones[mKey]) {
+        game.milestones[mKey] = { round: game.round, turn: game.totalTurns || 1 };
+      }
+
+      const teamLabel = team === "future" ? "未來組" : "過去組";
+      const singNum = team === "future" ? "01" : "13";
+      game.logs.unshift(`🎯 【目標達成】${teamLabel}（第 ${game.round} 輪 / 第 ${game.totalTurns || 1} 回合）請全員返回起點！`);
+
+      if (game.config.singularityNormalAfterGoal) {
+        game.logs.unshift(`🔄 【加速規則】${teamLabel}特異點(${singNum})已轉為正常格，將隨後續時空紊亂循環滾動！`);
+      }
+
+      // 若達成目標瞬間，己方有棋子已經站在起點格上，直接安全離場
+      const lm = getLandmarks(team);
+      for (const pid of [`${team}_doc`, `${team}_ast`]) {
+        if (!game.pieces[pid].exited && game.pieces[pid].pos === lm.start) {
+          game.pieces[pid].exited = true;
+          game.logs.unshift(`🏁 ${ROLE_META[pid].label} 已位於起點格(${String(lm.start).padStart(2, "0")})，直接安全離場！`);
+        }
+      }
+      checkTeamWin(game, team);
     }
 
     function hasValidDoctorMove(game) {
@@ -1184,6 +1252,9 @@
 
       const cfg = JSON.parse(JSON.stringify(room.config));
       const logs = ["🚀 系統啟動：初始化 13 格直向時空軌道..."];
+      if (cfg.flowIntoSingularity) logs.push("⚙️ 【加速開關】地圖流動可將博士與助手沖上特異點：ON");
+      if (cfg.singularityNormalAfterGoal) logs.push("⚙️ 【加速開關】完成目標後特異點變成正常格：ON");
+
       const board = {};
       for (let i = 1; i <= 13; i++) board[i] = { index: i, rifts: [], startProtectionTeam: null };
 
@@ -1243,6 +1314,10 @@
 
       const game = {
         round: 1,
+        totalTurns: 1,
+        startedAt: Date.now(),
+        endedAt: null,
+        milestones: { futureGoal: null, pastGoal: null },
         config: cfg,
         board,
         pieces: {
@@ -1343,6 +1418,7 @@
         game.turnState = null;
         game.logs.unshift(`🌀 第 ${game.round} 輪全員行動完畢！請轉動轉盤觸發【時空紊亂】！`);
       } else {
+        game.totalTurns = (game.totalTurns || 1) + 1;
         const nextRole = game.turnOrder[game.turnIndex];
         const nextTeam = ROLE_META[nextRole].team;
         game.turnState = makeTurnState(nextRole, sameTileCheck(game, nextTeam));
@@ -1397,7 +1473,7 @@
       const targetPos = piece.pos + dir;
       if (targetPos < 1 || targetPos > 13) return;
 
-      // 【問題1核心修正】自動悔步偵測：若往回走到上一步出發格，直接撤銷並退還精確燃料！
+      // 自動悔步偵測：往回走到上一步出發格直接退還燃料
       if (ts.moveStack && ts.moveStack.length > 0) {
         const last = ts.moveStack[ts.moveStack.length - 1];
         if (last.pawn === pieceId && last.from === targetPos) {
@@ -1445,11 +1521,10 @@
 
       piece.pos = targetPos;
       let exitedNow = false;
-      if (objDone) {
-        const hitStart = (team === "future" && targetPos >= lm.start && dir > 0) ||
-                         (team === "past" && targetPos <= lm.start && dir < 0) ||
-                         (targetPos === lm.start);
-        if (hitStart) { piece.exited = true; exitedNow = true; }
+      // 完成目標後只要踏上己方起點格即離場（支援從兩側繞回）
+      if (objDone && targetPos === lm.start) {
+        piece.exited = true;
+        exitedNow = true;
       }
 
       ts.moveStack.push({ pawn: pieceId, from, to: targetPos, fuelCost, exitedNow, clearedProt });
@@ -1508,7 +1583,14 @@
       if (ts.fuelRolled === null) return showToast("請先轉動燃料轉盤！", "error");
       if (hasValidDoctorMove(game)) return showToast(`尚有 ${ts.fuelLeft} 點可用燃料未花完！`, "error");
 
-      checkTeamWin(game, ROLE_META[ts.role].team);
+      // 【高效能源 Bug 修復】改於該組下一次博士行動確認結束後才消耗（支援跨輪保留與回合內悔步）
+      const team = ROLE_META[ts.role].team;
+      if (game.teams[team].efficiencyActive) {
+        game.teams[team].efficiencyActive = false;
+        game.logs.unshift(`⚡ ${team === "future" ? "未來組" : "過去組"} 的「高效能源」效果已隨本次博士行動結束。`);
+      }
+
+      checkTeamWin(game, team);
       advanceTurn(game);
       await saveRoomPatch({ game });
     }
@@ -1543,8 +1625,7 @@
           ts.exploresAtSing++;
           game.logs.unshift(`🔍 ${ROLE_META[ts.role].label} 於特異點執行探勘 (${ts.exploresAtSing}/2，任務行動不獲資金)。`);
           if (ts.exploresAtSing >= 2) {
-            tData.objectiveDone = true;
-            game.logs.unshift(`🎯 【目標達成】${team === "future" ? "未來組" : "過去組"} 請全員返回起點！`);
+            onObjectiveCompleted(game, team);
           }
         } else {
           const gAmt = Number(cCfg.gain) || 30;
@@ -1595,8 +1676,7 @@
 
         const bothAtSing = !docP.exited && !astP.exited && docP.pos === lm.sing && astP.pos === lm.sing;
         if (bothAtSing && targetTile === lm.sing && tData.objective === "erase" && !tData.objectiveDone) {
-          tData.objectiveDone = true;
-          game.logs.unshift(`🎯 【目標達成】${team === "future" ? "未來組" : "過去組"} 請全員返回起點！`);
+          onObjectiveCompleted(game, team);
         }
         const eLm = getLandmarks(enemy);
         if (eData.objective === "restore" && eData.objectiveDone && targetTile === eLm.sing && game.board[eLm.sing].rifts.length > 0) {
@@ -1612,8 +1692,9 @@
         tData.extraPlaysNextTurn += 1;
         game.logs.unshift(`🍺 ${ROLE_META[ts.role].label} 使用「橘牛™」！下回合可多出 1 張牌！`);
       } else if (cid === "efficiency") {
+        if (tData.efficiencyActive) return showToast("「高效能源」已就緒，將在下一次博士行動時生效！", "error");
         tData.efficiencyActive = true;
-        game.logs.unshift(`⚡ ${ROLE_META[ts.role].label} 啟動「高效能源」！本輪移出裂痕免額外燃料！`);
+        game.logs.unshift(`⚡ ${ROLE_META[ts.role].label} 啟動「高效能源」！我方下一次博士行動移出裂痕免額外燃料！`);
       } else if (cid === "hello") {
         if (eData.lightShieldActive) {
           game.logs.unshift(`👋 ${ROLE_META[ts.role].label} 使用「你好β」，被敵方「光盾」免疫！`);
@@ -1639,16 +1720,14 @@
           }
         }
         if (!astP.exited && astP.pos === lm.sing && tData.objective === "touch" && !tData.objectiveDone) {
-          tData.objectiveDone = true;
-          game.logs.unshift(`🎯 【目標達成】${team === "future" ? "未來組" : "過去組"} 請全員返回起點！`);
+          onObjectiveCompleted(game, team);
         }
       } else if (cid === "reconstruct") {
         if (docP.exited) return showToast("博士已離場！", "error");
         game.board[docP.pos].rifts = [];
         game.logs.unshift(`🔧 ${ROLE_META[ts.role].label} 使用「重構」修復第 ${String(docP.pos).padStart(2, "0")} 格裂痕！`);
         if (docP.pos === lm.sing && tData.objective === "restore" && !tData.objectiveDone) {
-          tData.objectiveDone = true;
-          game.logs.unshift(`🎯 【目標達成】${team === "future" ? "未來組" : "過去組"} 請全員返回起點！`);
+          onObjectiveCompleted(game, team);
         }
       } else if (cid === "futureLoan") {
         if (eData.lightShieldActive) {
@@ -1753,7 +1832,7 @@
     }
 
     // =========================================================================
-    // 11. SPACETIME TURBULENCE (2..12 CYCLIC SHIFT)
+    // 11. SPACETIME TURBULENCE (支援兩大加速開關)
     // =========================================================================
     async function triggerTurbulence() {
       const room = ui.roomData;
@@ -1779,21 +1858,54 @@
       };
       game.logs.unshift(`🌀 時空紊亂：${label}`);
 
-      const shift = (pos) => {
-        if (pos === 1 || pos === 13) return pos;
-        return (((pos - 2) + dir * total) % 11 + 11) % 11 + 2;
+      // 開關 2：檢查特異點 01 / 13 是否已因完成目標而變為正常格
+      const is1Normal = isSingularityNormal(game, 1);
+      const is13Normal = isSingularityNormal(game, 13);
+      const minScroll = is1Normal ? 1 : 2;
+      const maxScroll = is13Normal ? 13 : 12;
+      const scrollLen = maxScroll - minScroll + 1;
+
+      const shiftScroll = (pos) => {
+        return (((pos - minScroll) + dir * total) % scrollLen + scrollLen) % scrollLen + minScroll;
       };
 
+      // 移動滾動區間內的時空裂痕；仍為特異點的格子保持不動
       const nb = {};
       for (let i = 1; i <= 13; i++) {
-        nb[i] = { index: i, rifts: (i === 1 || i === 13) ? [...game.board[i].rifts] : [], startProtectionTeam: null };
+        const keepFixed = (i < minScroll || i > maxScroll);
+        nb[i] = { index: i, rifts: keepFixed ? [...game.board[i].rifts] : [], startProtectionTeam: null };
       }
-      for (let i = 2; i <= 12; i++) nb[shift(i)].rifts.push(...game.board[i].rifts);
+      for (let i = minScroll; i <= maxScroll; i++) {
+        nb[shiftScroll(i)].rifts.push(...game.board[i].rifts);
+      }
       game.board = nb;
 
+      // 開關 1：判斷棋子隨地圖流動（可選擇沖上未常態化之特異點）
+      const flowIntoSing = !!game.config.flowIntoSingularity;
       for (const pid of Object.keys(game.pieces)) {
         const p = game.pieces[pid];
-        if (!p.exited && p.pos >= 2 && p.pos <= 12) p.pos = shift(p.pos);
+        if (p.exited) continue;
+        if (p.pos < minScroll || p.pos > maxScroll) continue; // 停在未常態化的特異點上不移動
+
+        const rawPos = p.pos + dir * total;
+        if (flowIntoSing && dir === -1 && !is1Normal && rawPos <= 1) {
+          p.pos = 1;
+          game.logs.unshift(`🌊 ${ROLE_META[pid].label} 被時空紊亂沖上了【未來特異點(01)】！`);
+        } else if (flowIntoSing && dir === 1 && !is13Normal && rawPos >= 13) {
+          p.pos = 13;
+          game.logs.unshift(`🌊 ${ROLE_META[pid].label} 被時空紊亂沖上了【過去特異點(13)】！`);
+        } else {
+          p.pos = shiftScroll(p.pos);
+        }
+
+        // 若該陣營已完成目標，隨紊亂剛好返抵起點格則直接安全離場
+        const pTeam = ROLE_META[pid].team;
+        const lm = getLandmarks(pTeam);
+        if (game.teams[pTeam].objectiveDone && p.pos === lm.start) {
+          p.exited = true;
+          game.logs.unshift(`🏁 ${ROLE_META[pid].label} 隨紊亂返抵起點格(${String(lm.start).padStart(2, "0")})並安全離場！`);
+          checkTeamWin(game, pTeam);
+        }
       }
 
       if (game.rebelRole && game.rebelObjective === "egoism") {
@@ -1806,9 +1918,9 @@
 
       if (!game.winner) {
         game.round++;
+        game.totalTurns = (game.totalTurns || 1) + 1;
         game.turbulenceMultiplier = 1;
-        game.teams.future.efficiencyActive = false;
-        game.teams.past.efficiencyActive = false;
+        // 注意：高效能源 (efficiencyActive) 不在此清空，保留至該組下一次博士行動結束
         game.assistantMovedThisRound = { future: false, past: false };
         game.assistantLockedThisRound = { future: false, past: false };
         game.phase = "turn";
@@ -1885,6 +1997,9 @@
     function renderLobby(room) {
       const isHost = currentUser && room.hostUid === currentUser.uid;
       const cfg = room.config;
+      const flowOn = !!cfg.flowIntoSingularity;
+      const normOn = !!cfg.singularityNormalAfterGoal;
+
       return `
         <div class="flex flex-col gap-3" style="max-width:980px; margin:0 auto; padding-bottom:56px;">
           <div class="w95-win">
@@ -1920,8 +2035,13 @@
                   `;
                 }).join("")}
               </div>
-              <div class="flex justify-between items-center">
-                <button class="w95-btn text-xs" onclick="window._toggleConsole()">⚙️ ${ui.consoleOpen ? "收合" : "展開"}房主平衡主控台 (v1)</button>
+              <div class="flex flex-wrap justify-between items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button class="w95-btn text-xs" onclick="window._toggleConsole()">⚙️ ${ui.consoleOpen ? "收合" : "展開"}房主平衡主控台 (v1)</button>
+                  <span class="text-xs font-bold" style="color:#0a4f42;">
+                    ${flowOn ? "[🌊可沖上特異點:開]" : ""}${normOn ? " [🔄目標後特異點常態化:開]" : ""}
+                  </span>
+                </div>
                 ${isHost ? `<button class="w95-btn w95-btn-green" style="padding:8px 20px;" onclick="window._startGame()">▶ 開始遊戲</button>` : `<span class="text-xs font-bold">等待房主開始...</span>`}
               </div>
             </div>
@@ -1933,7 +2053,32 @@
                 <span>⚙️ 房主平衡測試主控台 (預設 v1 數值)</span>
                 ${isHost ? `<button class="w95-btn" style="min-height:22px; padding:1px 6px; font-size:11px;" onclick="window._resetCfg()">重設 v1</button>` : ""}
               </div>
-              <div class="p-3 flex flex-col gap-2 text-xs">
+              <div class="p-3 flex flex-col gap-3 text-xs">
+                <!-- 新增：節奏加速迭代開關區 -->
+                <div class="w95-term p-2 flex flex-col gap-2">
+                  <div class="font-bold text-sm" style="color:#ffea00;">🚀 節奏加速迭代開關（測試縮短單局時長用，v1 預設關閉）</div>
+                  <div class="grid-2-resp">
+                    <div class="w95-sunken p-2 flex items-center justify-between gap-2" style="color:#111;">
+                      <div>
+                        <div class="font-bold">🌊 地圖流動可沖上特異點</div>
+                        <div style="font-size:11px; color:#333;">時空紊亂推抵邊界時，博士與助手會直接被沖上 01 / 13 特異點停駐。</div>
+                      </div>
+                      <button class="w95-btn ${flowOn ? 'w95-btn-green' : ''}" style="min-width:68px; flex-shrink:0;" ${!isHost ? "disabled" : ""} onclick="window._updateCfg('flowIntoSingularity', ${!flowOn})">
+                        ${flowOn ? "ON 開" : "OFF 關"}
+                      </button>
+                    </div>
+                    <div class="w95-sunken p-2 flex items-center justify-between gap-2" style="color:#111;">
+                      <div>
+                        <div class="font-bold">🔄 完成目標後特異點變正常格</div>
+                        <div style="font-size:11px; color:#333;">陣營達成任務後，己方特異點解除鎖定並加入每輪時空紊亂循環滾動。</div>
+                      </div>
+                      <button class="w95-btn ${normOn ? 'w95-btn-green' : ''}" style="min-width:68px; flex-shrink:0;" ${!isHost ? "disabled" : ""} onclick="window._updateCfg('singularityNormalAfterGoal', ${!normOn})">
+                        ${normOn ? "ON 開" : "OFF 關"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
                 <div class="grid-4-resp">
                   ${numField("棄牌收益 $", "discardReward", cfg.discardReward, isHost)}
                   ${numField("反叛者機率 %", "rebelChance", cfg.rebelChance, isHost)}
@@ -1950,7 +2095,7 @@
                     </select>
                   </div>
                 </div>
-                <div class="grid-4-resp mt-2">
+                <div class="grid-4-resp">
                   ${Object.entries(cfg.cards).map(([cid, c]) => `
                     <div class="w95-sunken p-2 flex flex-col gap-1">
                       <div class="font-bold">${c.name}</div>
@@ -1981,7 +2126,7 @@
     }
 
     // =========================================================================
-    // 13. MAIN GAME SCREEN (DESKTOP 3-COL + MOBILE 4-TAB)
+    // 13. MAIN GAME SCREEN (DESKTOP 3-COL + MOBILE 4-TAB + ROUND COUNTER HUD)
     // =========================================================================
     function renderGame(room) {
       const game = room.game;
@@ -1990,6 +2135,12 @@
       const activeRole = game.phase === "turn" ? game.turnOrder[game.turnIndex] : null;
       const isMyTurn = myRole && activeRole === myRole;
       const canSpinTurb = game.phase === "turbulence" && (isHost || myRole === game.turnOrder[0]);
+      const elapsedStr = formatElapsed(game.startedAt, game.endedAt);
+      const totalTurns = game.totalTurns || 1;
+      const activeFlagsText = [
+        game.config.flowIntoSingularity ? "🌊可沖上特異點" : null,
+        game.config.singularityNormalAfterGoal ? "🔄目標後特異點正常化" : null
+      ].filter(Boolean).join(" ｜ ") || "標準 v1 規則";
 
       const mapWindowHtml = renderVerticalMapWindow(room, game, isHost);
       const futureBannerFull = renderTeamPanel(room, game, "future", myRole, activeRole, false);
@@ -2001,20 +2152,50 @@
       const handShopHtml = renderHandAndShopWindow(game, myRole, activeRole, isMyTurn);
       const logWindowHtml = renderLogWindow(game, isHost);
 
-      // Mobile Sticky Top Bar
+      // Desktop 頂部回合與測試數據紀錄列
+      const desktopTelemetryBar = `
+        <div class="desktop-telemetry">
+          <div class="w95-win">
+            <div class="p-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="w95-term px-2 font-pixel-num" style="padding:4px 8px; font-size:11px; color:#ffea00;">ROUND ${String(game.round).padStart(2, "0")}</span>
+                <span class="w95-term px-2 font-bold" style="padding:4px 8px;">總行動回合：第 ${totalTurns} 回合</span>
+                <span class="w95-term px-2 font-pixel-num" style="padding:4px 8px; font-size:10px;">TIME <span class="js-elapsed-clock">${elapsedStr}</span></span>
+                <span class="w95-sunken font-bold" style="padding:3px 8px;">目前階段：<b style="color:#9e3b00;">${game.phase === "turbulence" ? "🌀 時空紊亂" : ROLE_META[activeRole].label}</b> (${game.phase === "turbulence" ? "紊亂" : `${game.turnIndex + 1}/4`})</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="w95-sunken font-bold" style="padding:3px 8px; color:#0a4f42;">⚙️ ${activeFlagsText}</span>
+                <button class="w95-btn" style="min-height:26px; padding:2px 8px; font-size:11px;" onclick="window._copyStats()">📋 複製進度數據</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Mobile Sticky Top Bar (含清晰回合數與經過時間顯示)
       const mobileTopBar = `
         <div class="w95-win mb-2">
           <div class="w95-title" style="font-size:12px;">
-            <span>房號:${room.code} | 第${game.round}輪(${game.turbulenceMultiplier}x)</span>
+            <span>房號:${room.code} | 紊亂:${game.turbulenceMultiplier}x</span>
             <div class="flex gap-1">
               <button class="w95-btn" style="min-height:22px; padding:1px 6px; font-size:11px;" onclick="window._openRules('rules')">📖規則</button>
               <button class="w95-btn" style="min-height:22px; padding:1px 6px; font-size:11px;" onclick="window._openRules('cards')">🃏卡牌</button>
               <button class="w95-btn" style="min-height:22px; padding:1px 6px; font-size:11px;" onclick="window._copyCode('${room.code}')">複製</button>
             </div>
           </div>
-          <div class="p-2 flex flex-wrap items-center justify-between gap-1 text-xs">
-            <div>目前：<b style="color:#9e3b00;">${game.phase === "turbulence" ? "🌀 時空紊亂" : ROLE_META[activeRole].label}</b></div>
-            <div>你：<b>${myRole ? ROLE_META[myRole].label : "觀戰"}</b></div>
+          <div class="p-2 flex flex-col gap-1 text-xs">
+            <div class="w95-term p-1 flex items-center justify-between gap-1 font-bold" style="padding:4px 6px;">
+              <span style="color:#ffea00;">第 ${game.round} 輪</span>
+              <span>總行動：第 ${totalTurns} 回合</span>
+              <span class="font-pixel-num" style="font-size:10px;">⏱<span class="js-elapsed-clock">${elapsedStr}</span></span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <div>目前：<b style="color:#9e3b00;">${game.phase === "turbulence" ? "🌀 時空紊亂" : ROLE_META[activeRole].label}</b></div>
+              <div>你：<b>${myRole ? ROLE_META[myRole].label : "觀戰"}</b></div>
+            </div>
+            ${(game.config.flowIntoSingularity || game.config.singularityNormalAfterGoal) ? `
+              <div style="font-size:11px; color:#0a4f42; font-weight:700;">⚙️ ${activeFlagsText}</div>
+            ` : ""}
           </div>
           ${room.testMode && isHost ? `
             <div class="p-2 pt-0 flex flex-wrap gap-1">
@@ -2026,7 +2207,7 @@
         </div>
       `;
 
-      // Mobile Contextual Action Bar on Map Tab (so Doctor can spin/move/undo right next to the map!)
+      // Mobile Contextual Action Bar on Map Tab
       const showMobileQuickBar = (game.phase === "turbulence" && canSpinTurb) ||
                                  (isMyTurn && ROLE_META[activeRole].type === "doc") ||
                                  ui.selectingMissile;
@@ -2054,6 +2235,7 @@
           <div class="flex flex-col gap-2">
             ${logWindowHtml}
             <div class="w95-win p-2 flex flex-wrap gap-2">
+              <button class="w95-btn flex-1" onclick="window._copyStats()">📋 複製數據</button>
               <button class="w95-btn flex-1" onclick="window._openRules('rules')">📖 簡易規則書</button>
               <button class="w95-btn flex-1" onclick="window._openRules('cards')">🃏 卡牌說明</button>
               <button class="w95-btn flex-1" onclick="window._toggleCRT()">CRT: ${ui.crtOn ? "ON" : "OFF"}</button>
@@ -2064,6 +2246,8 @@
       }
 
       return `
+        ${desktopTelemetryBar}
+
         <!-- DESKTOP 3-COLUMN LAYOUT -->
         <div class="desktop-layout">
           <div class="flex flex-col gap-2">
@@ -2096,7 +2280,7 @@
         <div class="w95-win">
           <div class="w95-title">
             <span>🗺️ 13格直向時空軌道</span>
-            <span class="font-pixel-num" style="font-size:9px;">RIFT MAX:${getMaxRiftChain(game.board)}</span>
+            <span class="font-pixel-num" style="font-size:9px;">R${game.round} | RIFT:${getMaxRiftChain(game.board)}</span>
           </div>
           <div class="p-2" style="background:#082d26;">
             ${ui.selectingMissile ? `
@@ -2127,10 +2311,29 @@
 
       let slotCls = "";
       let label = "";
-      if (idx === 1) { slotCls = "slot-future-sing"; label = "未來特異點"; }
-      else if (idx === 6) { slotCls = "slot-past-start"; label = "過去組起點"; }
-      else if (idx === 8) { slotCls = "slot-future-start"; label = "未來組起點"; }
-      else if (idx === 13) { slotCls = "slot-past-sing"; label = "過去特異點"; }
+      if (idx === 1) {
+        if (isSingularityNormal(game, 1)) {
+          slotCls = "slot-sing-normal";
+          label = "未來特異點 [已常態化・可流動]";
+        } else {
+          slotCls = "slot-future-sing";
+          label = "未來特異點";
+        }
+      } else if (idx === 6) {
+        slotCls = "slot-past-start";
+        label = "過去組起點";
+      } else if (idx === 8) {
+        slotCls = "slot-future-start";
+        label = "未來組起點";
+      } else if (idx === 13) {
+        if (isSingularityNormal(game, 13)) {
+          slotCls = "slot-sing-normal";
+          label = "過去特異點 [已常態化・可流動]";
+        } else {
+          slotCls = "slot-past-sing";
+          label = "過去特異點";
+        }
+      }
 
       const pawnsHere = Object.keys(game.pieces).filter((p) => !game.pieces[p].exited && game.pieces[p].pos === idx);
       const clickAttr = ui.selectingMissile ? `onclick="window._confirmMissile(${idx})"` : "";
@@ -2171,7 +2374,7 @@
         return `
           <div class="w95-win">
             <div class="w95-title ${isF ? 'w95-title-future' : 'w95-title-past'}" style="font-size:12px;">
-              <span>${isF ? "未來組 (亮橘)" : "過去組 (深藍)"} | 💰$${t.money}</span>
+              <span>${isF ? "未來組 (亮橘)" : "過去組 (深藍)"} | 💰$${t.money}${t.efficiencyActive ? " ⚡" : ""}</span>
               <span>${t.objectiveDone ? "✅返航中" : "⏳前往特異點"} | 手牌:${t.hand.length}</span>
             </div>
           </div>
@@ -2198,7 +2401,7 @@
 
             <div class="w95-sunken p-2">
               <div><b>狀態：</b>${t.objectiveDone ? "✅ 已完成特異點任務，返回起點離場！" : "⏳ 前往己方特異點"}
-                ${t.lightShieldActive ? " [🛡️光盾]" : ""}${t.efficiencyActive ? " [⚡高效能源]" : ""}${t.extraPlaysNextTurn > 0 ? ` [🍺橘牛™+${t.extraPlaysNextTurn}]` : ""}
+                ${t.lightShieldActive ? " [🛡️光盾]" : ""}${t.efficiencyActive ? " [⚡高效能源(下次博士生效)]" : ""}${t.extraPlaysNextTurn > 0 ? ` [🍺橘牛™+${t.extraPlaysNextTurn}]` : ""}
               </div>
               <div class="mt-2">
                 <b>目標卡：</b>${canSeeGoal ? `【${OBJECTIVES[t.objective].name}】${OBJECTIVES[t.objective].desc}` : "🔒 ??? (機密)"}
@@ -2284,6 +2487,7 @@
             <div class="p-2 flex flex-col gap-2 text-xs">
               <div class="w95-term p-2">
                 ${ts.sameTileAtStart ? "✓ 開局同格：可自由分配兩顆棋子燃料" : "⚠ 開局不同格：本回合僅能移動單一棋子"}
+                ${game.teams[team].efficiencyActive ? `<div style="color:#ffea00; margin-top:4px;">⚡ 高效能源生效中：本回合移出時空裂痕免額外燃料！</div>` : ""}
               </div>
               ${ts.fuelRolled === null ? `
                 <button class="w95-btn w95-btn-green w-full" onclick="window._spinDoc()" ${!isMyTurn ? "disabled" : ""}>
@@ -2421,7 +2625,7 @@
           </div>
           <div class="p-2">
             <div class="w95-term p-2 text-xs" style="height:190px; overflow-y:auto;">
-              ${game.logs.slice(0, 35).map((l) => `<div style="border-bottom:1px solid #0b3d33; padding:3px 0;">&gt; ${escapeHtml(l)}</div>`).join("")}
+              ${game.logs.slice(0, 40).map((l) => `<div style="border-bottom:1px solid #0b3d33; padding:3px 0;">&gt; ${escapeHtml(l)}</div>`).join("")}
             </div>
           </div>
         </div>
@@ -2516,6 +2720,31 @@
       return `<b style="background:#ffea00; color:#000000; padding:0 3px;">${prefix}${curVal}${suffix}</b> <span style="font-size:10px; color:#555;">(v1:${prefix}${v1Val}${suffix})</span>`;
     }
 
+    function fmtBoolBadge(curVal, v1Val) {
+      const c = !!curVal;
+      const d = !!v1Val;
+      if (c === d) return `<b>${c ? "開啟" : "關閉"}</b>`;
+      return `<b style="background:#ffea00; color:#000000; padding:0 3px;">${c ? "開啟" : "關閉"}</b> <span style="font-size:10px; color:#555;">(v1:${d ? "開" : "關"})</span>`;
+    }
+
+    function buildReportSummaryText(room) {
+      const game = room?.game;
+      if (!game) return "";
+      const fGoal = game.milestones?.futureGoal ? `第${game.milestones.futureGoal.round}輪 / 第${game.milestones.futureGoal.turn}回合` : "尚未達成";
+      const pGoal = game.milestones?.pastGoal ? `第${game.milestones.pastGoal.round}輪 / 第${game.milestones.pastGoal.turn}回合` : "尚未達成";
+      const winText = game.winner
+        ? (game.winner.type === "rebel" ? `反叛者(${ROLE_META[game.winner.role].label})` : (game.winner.team === "future" ? "未來組" : "過去組"))
+        : "對局進行中";
+      return [
+        `【時空紊流 迭代測試紀錄】房號：${room.code}`,
+        `勝方／狀態：${winText}`,
+        `總經過輪數：${game.round} 輪｜總個人行動回合：${game.totalTurns || 1} 回合｜耗時：${formatElapsed(game.startedAt, game.endedAt)}`,
+        `未來組目標(${OBJECTIVES[game.teams.future.objective].name})：${fGoal}`,
+        `過去組目標(${OBJECTIVES[game.teams.past.objective].name})：${pGoal}`,
+        `加速開關：地圖流動沖上特異點[${game.config.flowIntoSingularity ? "開" : "關"}] / 目標後特異點正常化[${game.config.singularityNormalAfterGoal ? "開" : "關"}]`
+      ].join("\n");
+    }
+
     function renderRulesModalContent() {
       const { cfg, badge, mode } = getDisplayConfigInfo();
       const v1 = getDefaultV1Config();
@@ -2540,7 +2769,7 @@
           color: "#002b80",
           items: [
             { id: "wormhole",    effect: () => "本輪助手若尚未移動，直接飛到博士所在格並結束回合。" },
-            { id: "efficiency",  effect: () => "本輪我方棋子移出時空裂痕格時，不需額外花費燃料。" },
+            { id: "efficiency",  effect: () => "我方下一次博士行動時，棋子移出時空裂痕格無需額外花費燃料（可跨輪保留至下次博士行動結束）。" },
             { id: "reconstruct", effect: () => "清除我方博士所在格的所有異常狀態（時空裂痕）。" },
             { id: "orangeBull",  effect: () => "下一回合我方助手行動時，可多使用 1 張策略卡。" }
           ]
@@ -2590,6 +2819,12 @@
             <div>• <b>陣營目標（開局抽 1 張）：</b>尋求方法（同在特異點用 2 次探勘）／抹除可能（同在特異點炸該特異點）／人理修復（博士在特異點用重構）／觸碰（助手在特異點用你好β）。</div>
             <div>• <b>反叛者（不知己方目標，開局密抽 1 張）：</b>串聯 ${fmtValBadge(cfg.destroyRiftCount, v1.destroyRiftCount)} 格裂痕 ／ 引力波達 ${fmtValBadge(cfg.blackholeMult, v1.blackholeMult, "", "x")} ／ 持有 ≥ ${fmtValBadge(cfg.egoismMoney, v1.egoismMoney, "$")} 撐過 ${fmtValBadge(cfg.egoismRounds, v1.egoismRounds)} 回合。</div>
           </div>
+
+          <div class="w95-sunken p-2 flex flex-col gap-1">
+            <div class="font-bold text-sm" style="color:#002b80;">4. 🚀 本局加速實驗開關狀態</div>
+            <div>• 地圖流動可沖上特異點：${fmtBoolBadge(cfg.flowIntoSingularity, v1.flowIntoSingularity)}</div>
+            <div>• 完成目標後特異點變正常格：${fmtBoolBadge(cfg.singularityNormalAfterGoal, v1.singularityNormalAfterGoal)}</div>
+          </div>
         </div>
       `;
 
@@ -2630,6 +2865,8 @@
               <div>摧毀裂痕數：${fmtValBadge(cfg.destroyRiftCount, v1.destroyRiftCount)} 格</div>
               <div>黑洞倍率：${fmtValBadge(cfg.blackholeMult, v1.blackholeMult, "", "x")}</div>
               <div>利己主義：${fmtValBadge(cfg.egoismMoney, v1.egoismMoney, "$")} × ${fmtValBadge(cfg.egoismRounds, v1.egoismRounds)}輪</div>
+              <div>流動沖上特異點：${fmtBoolBadge(cfg.flowIntoSingularity, v1.flowIntoSingularity)}</div>
+              <div>目標後特異點正常化：${fmtBoolBadge(cfg.singularityNormalAfterGoal, v1.singularityNormalAfterGoal)}</div>
             </div>
           </div>
         </div>
@@ -2708,17 +2945,18 @@
       if (ui.activeModal === "victory" && game && game.winner) {
         const w = game.winner;
         const isHost = currentUser && room.hostUid === currentUser.uid;
-        const titleBg = w.type === "rebel"
-          ? "background:#4a148c;"
-          : (w.team === "future" ? "" : "");
+        const titleBg = w.type === "rebel" ? "background:#4a148c;" : "";
         const titleCls = w.type === "rebel"
           ? "w95-title"
           : (w.team === "future" ? "w95-title w95-title-future" : "w95-title w95-title-past");
+        const fGoal = game.milestones?.futureGoal ? `第 ${game.milestones.futureGoal.round} 輪 / 第 ${game.milestones.futureGoal.turn} 回合` : "未達成";
+        const pGoal = game.milestones?.pastGoal ? `第 ${game.milestones.pastGoal.round} 輪 / 第 ${game.milestones.pastGoal.turn} 回合` : "未達成";
+
         root.innerHTML = `
           <div style="position:fixed; inset:0; background:rgba(0,0,0,0.78); z-index:215; display:flex; align-items:center; justify-content:center; padding:12px;">
-            <div class="w95-win" style="width:100%; max-width:460px;">
+            <div class="w95-win" style="width:100%; max-width:480px; max-height:90dvh; overflow-y:auto;">
               <div class="${titleCls}" style="${titleBg}">
-                <span>🏆 遊戲結束 — 任務結算</span>
+                <span>🏆 遊戲結束 — 任務結算與迭代數據</span>
                 <button class="w95-btn" style="min-height:22px; padding:0 6px; font-size:11px;" onclick="window._closeModal()">×</button>
               </div>
               <div class="p-3 flex flex-col gap-3 text-xs">
@@ -2728,6 +2966,30 @@
                   </div>
                   <div class="mt-2">${escapeHtml(w.reason)}</div>
                 </div>
+
+                <!-- 報告用迭代數據面板 -->
+                <div class="w95-sunken p-2 flex flex-col gap-1">
+                  <div class="font-bold" style="color:#0a4f42;">📊 本局迭代測試數據（報告紀錄用）</div>
+                  <div class="grid-3 text-center mt-1">
+                    <div class="w95-term p-1">
+                      <div style="font-size:10px;">總經過輪數</div>
+                      <div class="font-pixel-num mt-1" style="color:#ffea00;">${game.round}</div>
+                    </div>
+                    <div class="w95-term p-1">
+                      <div style="font-size:10px;">總行動回合</div>
+                      <div class="font-pixel-num mt-1" style="color:#ffea00;">${game.totalTurns || 1}</div>
+                    </div>
+                    <div class="w95-term p-1">
+                      <div style="font-size:10px;">單局總耗時</div>
+                      <div class="font-pixel-num mt-1" style="color:#ffea00;">${formatElapsed(game.startedAt, game.endedAt)}</div>
+                    </div>
+                  </div>
+                  <div class="mt-1">• 未來組目標達標：<b>${fGoal}</b></div>
+                  <div>• 過去組目標達標：<b>${pGoal}</b></div>
+                  <div>• 加速開關：流動沖上特異點 <b>[${game.config.flowIntoSingularity ? "開" : "關"}]</b> ｜ 目標後特異點正常化 <b>[${game.config.singularityNormalAfterGoal ? "開" : "關"}]</b></div>
+                  <button class="w95-btn w-full mt-1" onclick="window._copyStats()">📋 一鍵複製本局測試數據（貼入報告）</button>
+                </div>
+
                 <div class="w95-sunken p-2 flex flex-col gap-1">
                   <div class="font-bold">🔍 本局機密揭曉</div>
                   <div>• 未來組目標：<b>${OBJECTIVES[game.teams.future.objective].name}</b></div>
@@ -2751,7 +3013,7 @@
     // =========================================================================
     // 15. WINDOW EVENT BINDINGS & STARTUP
     // =========================================================================
-    function copyTextFallback(text) {
+    function copyTextFallback(text, successMsg = null) {
       try {
         const ta = document.createElement("textarea");
         ta.value = text;
@@ -2762,9 +3024,9 @@
         ta.select();
         document.execCommand("copy");
         document.body.removeChild(ta);
-        showToast(`已複製房號：${text}`);
+        showToast(successMsg || `已複製：${text}`);
       } catch (e) {
-        showToast(`房號為：${text}`);
+        showToast(successMsg || `內容：${text}`);
       }
     }
 
@@ -2773,7 +3035,11 @@
     window._createRoom = (forceLocal) => createRoom(forceLocal);
     window._joinRoom = () => joinRoom();
     window._leaveRoom = () => leaveRoom();
-    window._copyCode = (code) => copyTextFallback(code);
+    window._copyCode = (code) => copyTextFallback(code, `已複製房號：${code}`);
+    window._copyStats = () => {
+      const txt = buildReportSummaryText(ui.roomData);
+      if (txt) copyTextFallback(txt, "已複製本局測試數據！可直接貼到報告裡。");
+    };
     window._selectSeat = (roleId) => selectSeat(roleId);
     window._fillTest = () => fillTestMode();
     window._toggleConsole = () => { ui.consoleOpen = !ui.consoleOpen; render(); };
@@ -2838,7 +3104,7 @@
       if (el) el.style.display = "none";
     };
 
-    // 啟動時鐘與主程式
+    // 啟動時鐘、對局計時與主程式
     function bootApp() {
       initModalWheelOnce();
       render();
@@ -2846,6 +3112,13 @@
       setInterval(() => {
         const c = document.getElementById("dt-clock");
         if (c) c.textContent = new Date().toTimeString().slice(0, 8);
+        const g = ui.roomData?.game;
+        if (g && g.startedAt && !g.endedAt) {
+          const tStr = formatElapsed(g.startedAt, null);
+          document.querySelectorAll(".js-elapsed-clock").forEach((el) => {
+            el.textContent = tStr;
+          });
+        }
       }, 1000);
     }
 
