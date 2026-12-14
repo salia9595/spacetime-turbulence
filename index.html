@@ -632,8 +632,12 @@
         // 節奏加速迭代開關（預設皆為 false 以符合 v1 基準）
         flowIntoSingularity: false,        // 開關 1：地圖流動可將博士與助手沖上特異點
         singularityNormalAfterGoal: false, // 開關 2：完成目標後該特異點變成正常格子（參與滾動）
+        // 新增平衡與牌庫設定
+        maxFuelRoll: 4,                    // 燃油轉盤上限（最低 4 / 最高 12，預設 v1 為 4）
+        explore2Gain: 50,                  // 2星探勘收益（預設 50 元，裂痕格可用）
+        reshuffleDiscardWhenEmpty: false,  // 牌庫抽空時是否重洗棄牌堆（預設關閉，嚴格抽空）
         cards: {
-          explore:     { name: "探勘",     price: 20, count: 10, gain: 30, desc: "獲得資金。停在時空裂痕上無法使用。" },
+          explore:     { name: "探勘",     price: 20, count: 10, gain: 30, desc: "獲得資金。停在時空裂痕上無法使用。集滿3張自動合成「2星探勘」。" },
           wormhole:    { name: "迷你蟲洞", price: 50, count: 3,  desc: "助手傳送至博士格並直接結束回合（本輪若已移動過則不可用）。" },
           missile:     { name: "時空導彈", price: 50, count: 10, knockback: 2, desc: "攻擊任一格(1~13)：敵棋朝目標反方向炸退；空格或己方格產生時空裂痕。" },
           gravity:     { name: "引力波",   price: 30, count: 5,  desc: "本輪時空紊亂滾動格數倍率 +1x（可疊加至 2x, 3x, 4x...）。" },
@@ -645,6 +649,31 @@
           lightShield: { name: "光盾",     price: 20, count: 2,  desc: "啟動後保留於手牌中（佔手牌上限5），免疫敵方直接作用策略卡。" }
         }
       };
+    }
+
+    // 取得卡牌資訊（支援由 3 張探勘合成的「2星探勘」）
+    function getCardMeta(cfg, cardId) {
+      if (cardId === "explore2") {
+        const gain = Number(cfg?.explore2Gain) || 50;
+        return {
+          name: "★★ 2星探勘",
+          price: 0,
+          count: 0,
+          gain,
+          desc: `由 3 張探勘合成！獲得 $${gain}，且停在時空裂痕上也能正常賺錢！`
+        };
+      }
+      return cfg?.cards?.[cardId] || { name: cardId, price: 0, count: 0, desc: "" };
+    }
+
+    // 取得實際操作該回合的角色（若助手已因懷疑淘汰，由同組博士接管操作）
+    function getEffectiveControllerRole(game, activeRole) {
+      if (!game || !activeRole || !ROLE_META[activeRole]) return null;
+      if (ROLE_META[activeRole].type === "ast") {
+        const team = ROLE_META[activeRole].team;
+        if (game.teams[team]?.assistantEliminated) return `${team}_doc`;
+      }
+      return activeRole;
     }
 
     // 4字棋子名稱與樣式定義
@@ -934,8 +963,9 @@
         const myRole = getMyRole(room);
         const myTeam = myRole ? ROLE_META[myRole].team : null;
         const isAst = myRole && ROLE_META[myRole].type === "ast";
-        const canSee = (myTeam === cb.team) && (isAst || cb.visibleToDoc);
-        const cMeta = g.config.cards[cb.cardId];
+        const isTakeoverDoc = myRole && myTeam === cb.team && ROLE_META[myRole].type === "doc" && g.teams[cb.team]?.assistantEliminated;
+        const canSee = (myTeam === cb.team) && (isAst || isTakeoverDoc || cb.visibleToDoc);
+        const cMeta = getCardMeta(g.config, cb.cardId);
         showCardBanner(cb.title, cMeta ? cMeta.name : "策略卡", !canSee);
         if (cb.cardUid) ui.newCardUid = cb.cardUid;
       }
@@ -997,12 +1027,59 @@
     }
 
     function drawDeck(game) {
-      if (game.deck.length === 0 && game.discardPile.length > 0) {
+      if (game.deck.length === 0 && game.config.reshuffleDiscardWhenEmpty && game.discardPile.length > 0) {
         game.deck = shuffle(game.discardPile);
         game.discardPile = [];
         game.logs.unshift("🔄 牌庫已空，棄牌堆重新洗入牌庫。");
       }
       return game.deck.length > 0 ? game.deck.pop() : null;
+    }
+
+    // 嚴格從牌庫抽出指定卡牌（抽一張少一張，絕不無中生有）
+    function drawSpecificFromDeck(game, cardId) {
+      let idx = game.deck.indexOf(cardId);
+      if (idx === -1 && game.deck.length === 0 && game.config.reshuffleDiscardWhenEmpty && game.discardPile.length > 0) {
+        game.deck = shuffle(game.discardPile);
+        game.discardPile = [];
+        game.logs.unshift("🔄 牌庫已空，棄牌堆重新洗入牌庫。");
+        idx = game.deck.indexOf(cardId);
+      }
+      if (idx === -1) return null;
+      game.deck.splice(idx, 1);
+      return cardId;
+    }
+
+    // 檢查並自動將 3 張「探勘」捨棄合成為 1 張「★★ 2星探勘」
+    function checkExploreUpgrade(game, team) {
+      const t = game.teams[team];
+      let upgraded = false;
+      while (true) {
+        const expIdxs = [];
+        for (let i = 0; i < t.hand.length; i++) {
+          if (t.hand[i].cardId === "explore") expIdxs.push(i);
+        }
+        if (expIdxs.length < 3) break;
+        for (let k = 2; k >= 0; k--) {
+          t.hand.splice(expIdxs[k], 1);
+          game.discardPile.push("explore");
+        }
+        const uid = crypto.randomUUID();
+        const vis = t.assistantEliminated ? true : sameTileCheck(game, team);
+        t.hand.push({ uid, cardId: "explore2", visibleToDoctor: vis });
+        const gain = Number(game.config.explore2Gain) || 50;
+        const actorLabel = t.assistantEliminated ? `${ROLE_META[`${team}_doc`].label}(接管)` : ROLE_META[`${team}_ast`].label;
+        game.lastCardBanner = {
+          id: Date.now() + Math.random(),
+          title: "★ 3張探勘合成升級！",
+          cardId: "explore2",
+          cardUid: uid,
+          team,
+          visibleToDoc: vis
+        };
+        game.logs.unshift(`⭐ 【探勘合成】${actorLabel} 捨棄 3 張「探勘」，獲得「★★ 2星探勘」(裂痕可用 / $${gain})！`);
+        upgraded = true;
+      }
+      return upgraded;
     }
 
     function refillShop(game, team) {
@@ -1015,7 +1092,7 @@
     }
 
     function checkRebelWin(game) {
-      if (!game.rebelRole || game.winner) return;
+      if (!game.rebelRole || game.rebelEliminated || game.winner) return;
       const ro = game.rebelObjective;
       if (ro === "destroy" && getMaxRiftChain(game.board) >= (Number(game.config.destroyRiftCount) || 5)) {
         game.winner = { type: "rebel", role: game.rebelRole, reason: `反叛者達成「摧毀時空」（串聯 ${getMaxRiftChain(game.board)} 格裂痕）！` };
@@ -1254,6 +1331,7 @@
       const logs = ["🚀 系統啟動：初始化 13 格直向時空軌道..."];
       if (cfg.flowIntoSingularity) logs.push("⚙️ 【加速開關】地圖流動可將博士與助手沖上特異點：ON");
       if (cfg.singularityNormalAfterGoal) logs.push("⚙️ 【加速開關】完成目標後特異點變成正常格：ON");
+      if ((Number(cfg.maxFuelRoll) || 4) > 4) logs.push(`⚙️ 【燃油上限】博士燃油轉盤上限設為 ${cfg.maxFuelRoll} 點`);
 
       const board = {};
       for (let i = 1; i <= 13; i++) board[i] = { index: i, rifts: [], startProtectionTeam: null };
@@ -1270,20 +1348,27 @@
         rebelObjective = rKeys[Math.floor(Math.random() * rKeys.length)];
       }
 
+      // 開局抽取 2 張亂流卡：不在第 1 格，且兩格不得重疊或相鄰 (|pos1 - pos2| > 1)
       let lastTick = 6;
+      const initRiftPositions = [];
       for (let k = 1; k <= 2; k++) {
         let pos = 1;
-        while (pos === 1) pos = Math.floor(Math.random() * 12) + 1;
+        let guard = 0;
+        while (pos === 1 || initRiftPositions.some((prev) => Math.abs(prev - pos) <= 1)) {
+          pos = Math.floor(Math.random() * 12) + 1;
+          if (++guard > 200) break;
+        }
+        initRiftPositions.push(pos);
         lastTick = pos;
-        board[pos].rifts.push("rift");
+        board[pos].rifts.push("initial_rift");
         if (pos === 6) {
           board[pos].startProtectionTeam = "past";
-          logs.push(`🌀 初始亂流 #${k} 落在第 06 格（過去組起點，享開局保護）。`);
+          logs.push(`🌀 初始亂流 #${k} 落在第 06 格（過去組起點，享開局保護；每 6 輪 50% 重隨位置）。`);
         } else if (pos === 8) {
           board[pos].startProtectionTeam = "future";
-          logs.push(`🌀 初始亂流 #${k} 落在第 08 格（未來組起點，享開局保護）。`);
+          logs.push(`🌀 初始亂流 #${k} 落在第 08 格（未來組起點，享開局保護；每 6 輪 50% 重隨位置）。`);
         } else {
-          logs.push(`🌀 初始亂流 #${k} 落在第 ${String(pos).padStart(2, "0")} 格（紫色裂痕）。`);
+          logs.push(`🌀 初始亂流 #${k} 落在第 ${String(pos).padStart(2, "0")} 格（紫色初始裂痕；每 6 輪 50% 重隨位置）。`);
         }
       }
 
@@ -1291,20 +1376,22 @@
       for (const [cid, c] of Object.entries(cfg.cards)) {
         for (let i = 0; i < (Number(c.count) || 0); i++) deck.push(cid);
       }
-      const pullExplore = () => {
+      // 嚴格從牌庫發放開局 2 張探勘（抽一張少一張）
+      const pullInitExplore = () => {
         const idx = deck.indexOf("explore");
-        if (idx !== -1) deck.splice(idx, 1);
+        if (idx === -1) return null;
+        deck.splice(idx, 1);
         return "explore";
       };
 
-      const fHand = [
-        { uid: crypto.randomUUID(), cardId: pullExplore(), visibleToDoctor: true },
-        { uid: crypto.randomUUID(), cardId: pullExplore(), visibleToDoctor: true }
-      ];
-      const pHand = [
-        { uid: crypto.randomUUID(), cardId: pullExplore(), visibleToDoctor: true },
-        { uid: crypto.randomUUID(), cardId: pullExplore(), visibleToDoctor: true }
-      ];
+      const fHand = [];
+      const pHand = [];
+      for (let i = 0; i < 2; i++) {
+        const fe = pullInitExplore();
+        if (fe) fHand.push({ uid: crypto.randomUUID(), cardId: fe, visibleToDoctor: true });
+        const pe = pullInitExplore();
+        if (pe) pHand.push({ uid: crypto.randomUUID(), cardId: pe, visibleToDoctor: true });
+      }
       deck = shuffle(deck);
 
       const rolls = Object.keys(ROLE_META).map((r) => ({ role: r, roll: Math.floor(Math.random() * 12) + 1 }));
@@ -1322,24 +1409,27 @@
         board,
         pieces: {
           future_doc: { pos: 8, exited: false },
-          future_ast: { pos: 8, exited: false },
+          future_ast: { pos: 8, exited: false, eliminated: false },
           past_doc:   { pos: 6, exited: false },
-          past_ast:   { pos: 6, exited: false }
+          past_ast:   { pos: 6, exited: false, eliminated: false }
         },
         teams: {
           future: {
             objective: futureObj, objectiveDone: false, money: 0, hand: fHand,
             lightShieldActive: false, efficiencyActive: false, extraPlaysNextTurn: 0,
+            doubtUsed: false, assistantEliminated: false,
             shop: { fixedExploreBought: false, randomSlots: [] }
           },
           past: {
             objective: pastObj, objectiveDone: false, money: 0, hand: pHand,
             lightShieldActive: false, efficiencyActive: false, extraPlaysNextTurn: 0,
+            doubtUsed: false, assistantEliminated: false,
             shop: { fixedExploreBought: false, randomSlots: [] }
           }
         },
         rebelRole,
         rebelObjective,
+        rebelEliminated: false,
         egoismCounter: 0,
         deck,
         discardPile: [],
@@ -1390,24 +1480,32 @@
     }
 
     function startAstDraw(game, team) {
-      const same = sameTileCheck(game, team);
       const t = game.teams[team];
-      const idx = game.deck.indexOf("explore");
-      if (idx !== -1) game.deck.splice(idx, 1);
-      const uid = crypto.randomUUID();
-      t.hand.push({ uid, cardId: "explore", visibleToDoctor: same });
+      const same = t.assistantEliminated ? true : sameTileCheck(game, team);
+      const actorLabel = t.assistantEliminated ? `${ROLE_META[`${team}_doc`].label}(接管)` : ROLE_META[`${team}_ast`].label;
       t.shop.fixedExploreBought = false;
       game.turnState.maxPlays = 2 + (t.extraPlaysNextTurn || 0);
       t.extraPlaysNextTurn = 0;
+
+      // 嚴格從牌庫抽出 1 張探勘（抽一張少一張，無牌時不再憑空生成）
+      const drawn = drawSpecificFromDeck(game, "explore");
+      if (!drawn) {
+        game.logs.unshift(`⚠️ 牌庫已無「探勘」卡，${actorLabel} 本回合未能領取探勘。`);
+        return;
+      }
+
+      const uid = crypto.randomUUID();
+      t.hand.push({ uid, cardId: drawn, visibleToDoctor: same });
       game.lastCardBanner = {
         id: Date.now() + Math.random(),
-        title: `${ROLE_META[`${team}_ast`].label} 回合抽卡`,
-        cardId: "explore",
+        title: `${actorLabel} 回合抽卡`,
+        cardId: drawn,
         cardUid: uid,
         team,
         visibleToDoc: same
       };
-      game.logs.unshift(`🃏 ${ROLE_META[`${team}_ast`].label} 獲得 1 張「探勘」（${same ? "博士可見" : "博士蓋牌"}）。`);
+      game.logs.unshift(`🃏 ${actorLabel} 從牌庫抽取 1 張「探勘」（牌庫剩餘 ${game.deck.length} 張；${same ? "博士可見" : "博士蓋牌"}）。`);
+      checkExploreUpgrade(game, team);
     }
 
     function advanceTurn(game) {
@@ -1436,10 +1534,25 @@
       if (!ts || ts.fuelRolled !== null) return;
 
       const team = ROLE_META[ts.role].team;
-      const tick = Math.floor(Math.random() * 12) + 1;
-      const q = Math.ceil(tick / 3);
-      ts.fuelRolled = q;
-      ts.fuelLeft = q;
+      const maxFuel = Math.max(4, Math.min(12, Number(game.config.maxFuelRoll) || 4));
+      let tick, q, baseFuel;
+      if (maxFuel === 4) {
+        tick = Math.floor(Math.random() * 12) + 1;
+        q = Math.ceil(tick / 3);
+        baseFuel = q;
+      } else {
+        baseFuel = Math.floor(Math.random() * maxFuel) + 1;
+        tick = Math.min(12, Math.max(1, Math.ceil((baseFuel / maxFuel) * 12)));
+        q = Math.ceil(tick / 3);
+      }
+
+      // 博士與助手於同一格時燃料數 +1
+      const sameBonus = ts.sameTileAtStart ? 1 : 0;
+      const totalFuel = baseFuel + sameBonus;
+
+      ts.fuelRolled = totalFuel;
+      ts.fuelLeft = totalFuel;
+      ts.sameTileBonus = sameBonus;
       ts.moveStack = [];
       ts.turnStartPos = {
         [`${team}_doc`]: { ...game.pieces[`${team}_doc`] },
@@ -1448,17 +1561,84 @@
         protections: Object.fromEntries(Object.entries(game.board).map(([k, v]) => [k, v.startProtectionTeam]))
       };
 
-      const label = `${ROLE_META[ts.role].label} 轉到刻度 ${tick} (第 ${q} 象限) → 獲得 ${q} 點燃料！`;
+      const bonusStr = sameBonus > 0 ? ` + 1(同格加成) = ${totalFuel}` : "";
+      const label = maxFuel === 4
+        ? `${ROLE_META[ts.role].label} 轉到刻度 ${tick} (第 ${q} 象限) → 獲得 ${baseFuel}${bonusStr} 點燃料！`
+        : `${ROLE_META[ts.role].label} 轉出 ${baseFuel} (上限 ${maxFuel}) → 獲得 ${baseFuel}${bonusStr} 點燃料！`;
+
       game.lastSpin = {
         id: Date.now() + Math.random(),
         tick,
         quadrant: q,
         purpose: "doctor_fuel",
-        title: "博士燃料轉盤",
+        title: `博士燃料轉盤 (1~${maxFuel})`,
         actorName: ROLE_META[ts.role].label,
         resultText: label
       };
       game.logs.unshift(`🎡 ${label}`);
+      await saveRoomPatch({ game });
+    }
+
+    // 博士「懷疑」技能（開局 3 輪後 / 第 4 輪起可用）
+    async function useDoctorDoubt() {
+      const room = ui.roomData;
+      const game = JSON.parse(JSON.stringify(room.game));
+      const ts = game.turnState;
+      if (!ts || ROLE_META[ts.role].type !== "doc") return;
+      if (game.round <= 3) return showToast("「懷疑」技能須於開局 3 輪後（第 4 輪起）才可使用！", "error");
+
+      const team = ROLE_META[ts.role].team;
+      const tData = game.teams[team];
+      const astId = `${team}_ast`;
+      const astPiece = game.pieces[astId];
+
+      if (tData.doubtUsed) return showToast("本局已使用過「懷疑」技能！", "error");
+      if (tData.assistantEliminated || astPiece.exited) return showToast("助手已不在場上，無法發動懷疑！", "error");
+
+      tData.doubtUsed = true;
+      ui.activeModal = null;
+
+      if (game.rebelRole === astId) {
+        // 懷疑命中反叛者：移除助手，博士接管助手全部功能與單人達標資格
+        tData.assistantEliminated = true;
+        game.rebelEliminated = true;
+        astPiece.exited = true;
+        astPiece.eliminated = true;
+        tData.hand = tData.hand.map((c) => ({ ...c, visibleToDoctor: true }));
+
+        // 若尚未擲燃油，立即更新同格狀態；若已擲燃油，鎖定悔步起點以免復原已淘汰助手
+        if (ts.fuelRolled === null) {
+          ts.sameTileAtStart = false;
+        } else {
+          ts.moveStack = [];
+          ts.turnStartPos = {
+            [`${team}_doc`]: { ...game.pieces[`${team}_doc`] },
+            [`${team}_ast`]: { ...game.pieces[`${team}_ast`] },
+            astMovedBefore: game.assistantMovedThisRound[team],
+            protections: Object.fromEntries(Object.entries(game.board).map(([k, v]) => [k, v.startProtectionTeam]))
+          };
+        }
+
+        game.logs.unshift(`⚖️ 【懷疑命中！】${ROLE_META[ts.role].label} 識破並淘汰反叛者【${ROLE_META[astId].label}】！博士接管助手全部操作功能，且所有陣營目標改為僅需博士即可達成！`);
+        showToast("⚖️ 識破反叛者！助手已淘汰，你已接管助手所有功能！");
+        checkTeamWin(game, team);
+      } else {
+        // 懷疑失誤：助手腳下生成 1 個時空裂痕
+        const astPos = astPiece.pos;
+        game.board[astPos].rifts.push("rift");
+        game.logs.unshift(`❌ 【懷疑失誤】${ROLE_META[ts.role].label} 誤疑清白的【${ROLE_META[astId].label}】！第 ${String(astPos).padStart(2, "0")} 格生成 1 個時空裂痕！`);
+        showToast(`❌ 懷疑失誤！${ROLE_META[astId].label} 不是反叛者，第 ${String(astPos).padStart(2, "0")} 格生成裂痕！`, "error");
+
+        for (const chkTeam of ["future", "past"]) {
+          const lm = getLandmarks(chkTeam);
+          if (game.teams[chkTeam].objective === "restore" && game.teams[chkTeam].objectiveDone && astPos === lm.sing) {
+            game.teams[chkTeam].objectiveDone = false;
+            game.logs.unshift(`⚠️ ${chkTeam === "future" ? "未來組" : "過去組"} 特異點遭裂痕覆蓋，必須折返清理！`);
+          }
+        }
+        checkRebelWin(game);
+      }
+
       await saveRoomPatch({ game });
     }
 
@@ -1611,28 +1791,50 @@
       if (ts.playsUsed >= ts.maxPlays) return showToast(`本回合出牌已達上限 (${ts.maxPlays})！`, "error");
 
       const cid = cObj.cardId;
-      const cCfg = game.config.cards[cid];
+      const cCfg = getCardMeta(game.config, cid);
       const docP = game.pieces[`${team}_doc`];
       const astP = game.pieces[`${team}_ast`];
       const lm = getLandmarks(team);
+      const soloDoc = !!tData.assistantEliminated;
+      const actorLabel = soloDoc ? `${ROLE_META[`${team}_doc`].label}(接管)` : ROLE_META[ts.role].label;
 
       if (cid === "explore") {
-        if (!astP.exited && game.board[astP.pos].rifts.length > 0) {
-          return showToast("助手位於時空裂痕上，無法使用探勘！", "error");
+        const checkerP = soloDoc ? docP : astP;
+        if (!checkerP.exited && game.board[checkerP.pos].rifts.length > 0) {
+          return showToast(`${soloDoc ? "博士" : "助手"}位於時空裂痕上，無法使用普通探勘！（可用 2星探勘）`, "error");
         }
-        const bothAtSing = !docP.exited && !astP.exited && docP.pos === lm.sing && astP.pos === lm.sing;
-        if (bothAtSing && tData.objective === "seek" && !tData.objectiveDone) {
+        const seekReady = soloDoc
+          ? (!docP.exited && docP.pos === lm.sing)
+          : (!docP.exited && !astP.exited && docP.pos === lm.sing && astP.pos === lm.sing);
+        if (seekReady && tData.objective === "seek" && !tData.objectiveDone) {
           ts.exploresAtSing++;
-          game.logs.unshift(`🔍 ${ROLE_META[ts.role].label} 於特異點執行探勘 (${ts.exploresAtSing}/2，任務行動不獲資金)。`);
+          game.logs.unshift(`🔍 ${actorLabel} 於特異點執行探勘 (${ts.exploresAtSing}/2，任務行動不獲資金)。`);
           if (ts.exploresAtSing >= 2) {
             onObjectiveCompleted(game, team);
           }
         } else {
           const gAmt = Number(cCfg.gain) || 30;
           tData.money += gAmt;
-          game.logs.unshift(`💰 ${ROLE_META[ts.role].label} 使用「探勘」獲得 $${gAmt}。`);
+          game.logs.unshift(`💰 ${actorLabel} 使用「探勘」獲得 $${gAmt}。`);
+        }
+      } else if (cid === "explore2") {
+        // ★★ 2星探勘：在時空裂痕格也可直接賺取 $50，於特異點亦推進尋求方法
+        const gAmt = Number(game.config.explore2Gain) || 50;
+        tData.money += gAmt;
+        const seekReady = soloDoc
+          ? (!docP.exited && docP.pos === lm.sing)
+          : (!docP.exited && !astP.exited && docP.pos === lm.sing && astP.pos === lm.sing);
+        if (seekReady && tData.objective === "seek" && !tData.objectiveDone) {
+          ts.exploresAtSing++;
+          game.logs.unshift(`⭐🔍 ${actorLabel} 於特異點使用「★★ 2星探勘」獲得 $${gAmt} 並推進尋求方法 (${ts.exploresAtSing}/2)！`);
+          if (ts.exploresAtSing >= 2) {
+            onObjectiveCompleted(game, team);
+          }
+        } else {
+          game.logs.unshift(`⭐💰 ${actorLabel} 使用「★★ 2星探勘」（無視裂痕限制）獲得 $${gAmt}！`);
         }
       } else if (cid === "wormhole") {
+        if (soloDoc) return showToast("助手已淘汰，博士無法使用迷你蟲洞！", "error");
         if (game.assistantMovedThisRound[team]) return showToast("助手本輪已移動過，無法使用迷你蟲洞！", "error");
         if (docP.exited) return showToast("博士已離場，無法傳送！", "error");
         astP.pos = docP.pos;
@@ -1640,7 +1842,7 @@
         tData.hand.splice(handIdx, 1);
         game.discardPile.push(cid);
         ts.playsUsed = ts.maxPlays;
-        game.logs.unshift(`🕳️ ${ROLE_META[ts.role].label} 使用「迷你蟲洞」傳送至第 ${docP.pos} 格並結束回合！`);
+        game.logs.unshift(`🕳️ ${actorLabel} 使用「迷你蟲洞」傳送至第 ${docP.pos} 格並結束回合！`);
         if (tData.hand.length <= 5) advanceTurn(game);
         await saveRoomPatch({ game });
         return;
@@ -1655,7 +1857,7 @@
         }
         const kb = Number(cCfg.knockback) || 2;
         const enemiesHere = [`${enemy}_doc`, `${enemy}_ast`].filter((p) => !game.pieces[p].exited && game.pieces[p].pos === targetTile);
-        let msg = `🚀 ${ROLE_META[ts.role].label} 轟炸第 ${String(targetTile).padStart(2, "0")} 格！`;
+        let msg = `🚀 ${actorLabel} 轟炸第 ${String(targetTile).padStart(2, "0")} 格！`;
         if (enemiesHere.length > 0) {
           if (eData.lightShieldActive) {
             msg += " 敵方「光盾」免疫擊退！";
@@ -1674,8 +1876,10 @@
         }
         game.logs.unshift(msg);
 
-        const bothAtSing = !docP.exited && !astP.exited && docP.pos === lm.sing && astP.pos === lm.sing;
-        if (bothAtSing && targetTile === lm.sing && tData.objective === "erase" && !tData.objectiveDone) {
+        const eraseReady = soloDoc
+          ? (!docP.exited && docP.pos === lm.sing)
+          : (!docP.exited && !astP.exited && docP.pos === lm.sing && astP.pos === lm.sing);
+        if (eraseReady && targetTile === lm.sing && tData.objective === "erase" && !tData.objectiveDone) {
           onObjectiveCompleted(game, team);
         }
         const eLm = getLandmarks(enemy);
@@ -1686,18 +1890,18 @@
         checkRebelWin(game);
       } else if (cid === "gravity") {
         game.turbulenceMultiplier += 1;
-        game.logs.unshift(`🌊 ${ROLE_META[ts.role].label} 使用「引力波」！紊亂倍率 → ${game.turbulenceMultiplier}x！`);
+        game.logs.unshift(`🌊 ${actorLabel} 使用「引力波」！紊亂倍率 → ${game.turbulenceMultiplier}x！`);
         checkRebelWin(game);
       } else if (cid === "orangeBull") {
         tData.extraPlaysNextTurn += 1;
-        game.logs.unshift(`🍺 ${ROLE_META[ts.role].label} 使用「橘牛™」！下回合可多出 1 張牌！`);
+        game.logs.unshift(`🍺 ${actorLabel} 使用「橘牛™」！下回合可多出 1 張牌！`);
       } else if (cid === "efficiency") {
         if (tData.efficiencyActive) return showToast("「高效能源」已就緒，將在下一次博士行動時生效！", "error");
         tData.efficiencyActive = true;
-        game.logs.unshift(`⚡ ${ROLE_META[ts.role].label} 啟動「高效能源」！我方下一次博士行動移出裂痕免額外燃料！`);
+        game.logs.unshift(`⚡ ${actorLabel} 啟動「高效能源」！我方下一次博士行動移出裂痕免額外燃料！`);
       } else if (cid === "hello") {
         if (eData.lightShieldActive) {
-          game.logs.unshift(`👋 ${ROLE_META[ts.role].label} 使用「你好β」，被敵方「光盾」免疫！`);
+          game.logs.unshift(`👋 ${actorLabel} 使用「你好β」，被敵方「光盾」免疫！`);
         } else {
           const myOthers = tData.hand.map((_, i) => i).filter((i) => i !== handIdx);
           const enAll = eData.hand.map((_, i) => i);
@@ -1705,9 +1909,10 @@
             const mp = myOthers[Math.floor(Math.random() * myOthers.length)];
             const ep = enAll[Math.floor(Math.random() * enAll.length)];
             const tmp = tData.hand[mp];
-            const mySame = sameTileCheck(game, team);
+            const mySame = soloDoc ? true : sameTileCheck(game, team);
+            const enSame = eData.assistantEliminated ? true : sameTileCheck(game, enemy);
             tData.hand[mp] = { ...eData.hand[ep], visibleToDoctor: mySame };
-            eData.hand[ep] = { ...tmp, visibleToDoctor: sameTileCheck(game, enemy) };
+            eData.hand[ep] = { ...tmp, visibleToDoctor: enSame };
             game.lastCardBanner = {
               id: Date.now() + Math.random(),
               title: "你好β・交換手牌",
@@ -1716,43 +1921,51 @@
               team,
               visibleToDoc: mySame
             };
-            game.logs.unshift(`👋 ${ROLE_META[ts.role].label} 使用「你好β」，雙方助手隨機交換 1 張牌！`);
+            game.logs.unshift(`👋 ${actorLabel} 使用「你好β」，雙方隨機交換 1 張牌！`);
           }
         }
-        if (!astP.exited && astP.pos === lm.sing && tData.objective === "touch" && !tData.objectiveDone) {
+        const touchReady = soloDoc
+          ? (!docP.exited && docP.pos === lm.sing)
+          : (!astP.exited && astP.pos === lm.sing);
+        if (touchReady && tData.objective === "touch" && !tData.objectiveDone) {
           onObjectiveCompleted(game, team);
         }
       } else if (cid === "reconstruct") {
         if (docP.exited) return showToast("博士已離場！", "error");
         game.board[docP.pos].rifts = [];
-        game.logs.unshift(`🔧 ${ROLE_META[ts.role].label} 使用「重構」修復第 ${String(docP.pos).padStart(2, "0")} 格裂痕！`);
+        game.logs.unshift(`🔧 ${actorLabel} 使用「重構」修復第 ${String(docP.pos).padStart(2, "0")} 格裂痕！`);
         if (docP.pos === lm.sing && tData.objective === "restore" && !tData.objectiveDone) {
           onObjectiveCompleted(game, team);
         }
       } else if (cid === "futureLoan") {
         if (eData.lightShieldActive) {
-          game.logs.unshift(`💳 ${ROLE_META[ts.role].label} 使用「未來期貸」，被敵方「光盾」免疫！`);
+          game.logs.unshift(`💳 ${actorLabel} 使用「未來期貸」，被敵方「光盾」免疫！`);
         } else {
           const amt = Math.min(eData.money, Number(cCfg.steal) || 40);
           eData.money -= amt;
           tData.money += amt;
-          game.logs.unshift(`💳 ${ROLE_META[ts.role].label} 使用「未來期貸」偷取 $${amt}！`);
+          game.logs.unshift(`💳 ${actorLabel} 使用「未來期貸」偷取 $${amt}！`);
         }
       } else if (cid === "lightShield") {
         if (tData.lightShieldActive) return showToast("「光盾」已在生效中！", "error");
         tData.lightShieldActive = true;
         tData.hand[handIdx].shieldActive = true;
         ts.playsUsed++;
-        game.logs.unshift(`🛡️ ${ROLE_META[ts.role].label} 啟動「光盾」！`);
+        game.logs.unshift(`🛡️ ${actorLabel} 啟動「光盾」！`);
         await saveRoomPatch({ game });
         return;
       }
 
       tData.hand.splice(handIdx, 1);
-      game.discardPile.push(cid);
+      // 2星探勘合成時已將 3 張原探勘放入棄牌堆，使用完不再額外加入棄牌堆
+      if (cid !== "explore2") game.discardPile.push(cid);
       ts.playsUsed++;
       ui.selectingMissile = false;
       ui.pendingCardIdx = null;
+      if (cid === "hello") {
+        checkExploreUpgrade(game, team);
+        checkExploreUpgrade(game, enemy);
+      }
       await saveRoomPatch({ game });
     }
 
@@ -1762,16 +1975,20 @@
       const ts = game.turnState;
       const team = ROLE_META[ts.role].team;
       const tData = game.teams[team];
-      const same = sameTileCheck(game, team);
+      const same = tData.assistantEliminated ? true : sameTileCheck(game, team);
+      const actorLabel = tData.assistantEliminated ? `${ROLE_META[`${team}_doc`].label}(接管)` : ROLE_META[ts.role].label;
 
       let boughtId = null;
       if (slotType === "fixedExplore") {
         if (tData.shop.fixedExploreBought) return showToast("本回合探勘已限購 1 張！", "error");
         const price = Number(game.config.cards.explore.price) || 20;
         if (tData.money < price) return showToast(`資金不足 (需 $${price})！`, "error");
+        // 嚴格從牌庫扣除 1 張探勘，避免無中生有導致牌庫抽不空
+        const pulled = drawSpecificFromDeck(game, "explore");
+        if (!pulled) return showToast("牌庫中已無「探勘」卡可供購買！", "error");
         tData.money -= price;
         tData.shop.fixedExploreBought = true;
-        boughtId = "explore";
+        boughtId = pulled;
         ui.shopRefillSlot = "fixedExplore";
       } else {
         const cid = tData.shop.randomSlots[idx];
@@ -1795,7 +2012,8 @@
         team,
         visibleToDoc: same
       };
-      game.logs.unshift(`🛒 ${ROLE_META[ts.role].label} 購買了 1 張策略卡（商店立即補牌）。`);
+      game.logs.unshift(`🛒 ${actorLabel} 購買了 1 張策略卡（牌庫剩餘 ${game.deck.length} 張）。`);
+      checkExploreUpgrade(game, team);
       setTimeout(() => { ui.shopRefillSlot = null; }, 600);
       await saveRoomPatch({ game });
     }
@@ -1805,14 +2023,15 @@
       const game = JSON.parse(JSON.stringify(room.game));
       const team = ROLE_META[game.turnState.role].team;
       const tData = game.teams[team];
+      const actorLabel = tData.assistantEliminated ? `${ROLE_META[`${team}_doc`].label}(接管)` : ROLE_META[game.turnState.role].label;
       const c = tData.hand[idx];
       if (!c) return;
       if (c.shieldActive) tData.lightShieldActive = false;
       tData.hand.splice(idx, 1);
-      game.discardPile.push(c.cardId);
+      if (c.cardId !== "explore2") game.discardPile.push(c.cardId);
       const reward = Number(game.config.discardReward) || 10;
       tData.money += reward;
-      game.logs.unshift(`🗑️ ${ROLE_META[game.turnState.role].label} 棄牌獲得 $${reward}。`);
+      game.logs.unshift(`🗑️ ${actorLabel} 棄牌獲得 $${reward}。`);
       if (tData.hand.length <= 5 && ui.activeModal === "discard") ui.activeModal = null;
       await saveRoomPatch({ game });
     }
@@ -1908,7 +2127,45 @@
         }
       }
 
-      if (game.rebelRole && game.rebelObjective === "egoism") {
+      // 每 6 輪：僅開局隨機的初始裂痕格各有 50% 機率再隨機一次位置（且不重疊、不相鄰）
+      if (game.round % 6 === 0) {
+        const initRiftLocs = [];
+        for (let i = 1; i <= 13; i++) {
+          for (const rType of game.board[i].rifts) {
+            if (rType === "initial_rift") initRiftLocs.push(i);
+          }
+        }
+        if (initRiftLocs.length > 0) {
+          const currentInitPositions = [...initRiftLocs];
+          for (let idxPos = 0; idxPos < initRiftLocs.length; idxPos++) {
+            const oldPos = initRiftLocs[idxPos];
+            if (Math.random() < 0.5) {
+              const otherInitPos = currentInitPositions.filter((_, j) => j !== idxPos);
+              let newPos = oldPos;
+              let guard = 0;
+              while (
+                newPos === 1 ||
+                newPos === oldPos ||
+                otherInitPos.some((pos) => Math.abs(pos - newPos) <= 1)
+              ) {
+                newPos = Math.floor(Math.random() * 11) + 2; // 2..12
+                if (++guard > 200) break;
+              }
+              const rIdx = game.board[oldPos].rifts.indexOf("initial_rift");
+              if (rIdx !== -1) {
+                game.board[oldPos].rifts.splice(rIdx, 1);
+                game.board[newPos].rifts.push("initial_rift");
+                currentInitPositions[idxPos] = newPos;
+                game.logs.unshift(`🎲 【第 ${game.round} 輪初始裂痕躍遷】50% 觸發！第 ${String(oldPos).padStart(2, "0")} 格的初始裂痕重隨移至第 ${String(newPos).padStart(2, "0")} 格！`);
+              }
+            } else {
+              game.logs.unshift(`🎲 【第 ${game.round} 輪初始裂痕判定】第 ${String(oldPos).padStart(2, "0")} 格的初始裂痕未觸發躍遷。`);
+            }
+          }
+        }
+      }
+
+      if (game.rebelRole && !game.rebelEliminated && game.rebelObjective === "egoism") {
         const rTeam = ROLE_META[game.rebelRole].team;
         if (game.teams[rTeam].money >= (Number(game.config.egoismMoney) || 200)) game.egoismCounter++;
         else game.egoismCounter = 0;
@@ -1999,6 +2256,9 @@
       const cfg = room.config;
       const flowOn = !!cfg.flowIntoSingularity;
       const normOn = !!cfg.singularityNormalAfterGoal;
+      const reshuffleOn = !!cfg.reshuffleDiscardWhenEmpty;
+      const maxFuelRoll = Math.max(4, Math.min(12, Number(cfg.maxFuelRoll) || 4));
+      const explore2Gain = Number(cfg.explore2Gain) || 50;
 
       return `
         <div class="flex flex-col gap-3" style="max-width:980px; margin:0 auto; padding-bottom:56px;">
@@ -2039,7 +2299,7 @@
                 <div class="flex flex-wrap items-center gap-2">
                   <button class="w95-btn text-xs" onclick="window._toggleConsole()">⚙️ ${ui.consoleOpen ? "收合" : "展開"}房主平衡主控台 (v1)</button>
                   <span class="text-xs font-bold" style="color:#0a4f42;">
-                    ${flowOn ? "[🌊可沖上特異點:開]" : ""}${normOn ? " [🔄目標後特異點常態化:開]" : ""}
+                    ${maxFuelRoll > 4 ? `[⛽燃油上限:${maxFuelRoll}] ` : ""}${flowOn ? "[🌊可沖上特異點:開] " : ""}${normOn ? "[🔄目標後特異點常態化:開]" : ""}
                   </span>
                 </div>
                 ${isHost ? `<button class="w95-btn w95-btn-green" style="padding:8px 20px;" onclick="window._startGame()">▶ 開始遊戲</button>` : `<span class="text-xs font-bold">等待房主開始...</span>`}
@@ -2054,10 +2314,29 @@
                 ${isHost ? `<button class="w95-btn" style="min-height:22px; padding:1px 6px; font-size:11px;" onclick="window._resetCfg()">重設 v1</button>` : ""}
               </div>
               <div class="p-3 flex flex-col gap-3 text-xs">
-                <!-- 新增：節奏加速迭代開關區 -->
+                <!-- 節奏加速迭代開關與燃油上限區 -->
                 <div class="w95-term p-2 flex flex-col gap-2">
-                  <div class="font-bold text-sm" style="color:#ffea00;">🚀 節奏加速迭代開關（測試縮短單局時長用，v1 預設關閉）</div>
+                  <div class="font-bold text-sm" style="color:#ffea00;">🚀 節奏加速迭代主控台（測試縮短單局時長用）</div>
                   <div class="grid-2-resp">
+                    <div class="w95-sunken p-2 flex items-center justify-between gap-2" style="color:#111;">
+                      <div>
+                        <div class="font-bold">⛽ 燃油轉盤上限 (最低4 / 最高12)</div>
+                        <div style="font-size:11px; color:#333;">博士轉盤擲出 1~N 步（同格再 +1）。目前：<b>1 ~ ${maxFuelRoll} 步</b></div>
+                      </div>
+                      <div class="flex items-center gap-1" style="flex-shrink:0;">
+                        <input type="range" min="4" max="12" value="${maxFuelRoll}" ${!isHost ? "disabled" : ""} onchange="window._updateCfg('maxFuelRoll', Math.max(4, Math.min(12, Number(this.value))))" style="width:76px;" />
+                        <input type="number" min="4" max="12" value="${maxFuelRoll}" ${!isHost ? "disabled" : ""} onchange="window._updateCfg('maxFuelRoll', Math.max(4, Math.min(12, Number(this.value))))" class="w95-input text-xs text-center font-pixel-num" style="width:46px; padding:3px;" />
+                      </div>
+                    </div>
+                    <div class="w95-sunken p-2 flex items-center justify-between gap-2" style="color:#111;">
+                      <div>
+                        <div class="font-bold">🃏 牌庫抽空時重洗棄牌堆</div>
+                        <div style="font-size:11px; color:#333;">關閉＝嚴格抽一張少一張直至抽空；開啟＝抽空後棄牌重洗。</div>
+                      </div>
+                      <button class="w95-btn ${reshuffleOn ? 'w95-btn-green' : ''}" style="min-width:68px; flex-shrink:0;" ${!isHost ? "disabled" : ""} onclick="window._updateCfg('reshuffleDiscardWhenEmpty', ${!reshuffleOn})">
+                        ${reshuffleOn ? "ON 開" : "OFF 關"}
+                      </button>
+                    </div>
                     <div class="w95-sunken p-2 flex items-center justify-between gap-2" style="color:#111;">
                       <div>
                         <div class="font-bold">🌊 地圖流動可沖上特異點</div>
@@ -2081,6 +2360,7 @@
 
                 <div class="grid-4-resp">
                   ${numField("棄牌收益 $", "discardReward", cfg.discardReward, isHost)}
+                  ${numField("2星探勘收益 $", "explore2Gain", explore2Gain, isHost)}
                   ${numField("反叛者機率 %", "rebelChance", cfg.rebelChance, isHost)}
                   ${numField("利己主義金額", "egoismMoney", cfg.egoismMoney, isHost)}
                   ${numField("利己主義回合", "egoismRounds", cfg.egoismRounds, isHost)}
@@ -2133,14 +2413,22 @@
       const myRole = getMyRole(room);
       const isHost = currentUser && room.hostUid === currentUser.uid;
       const activeRole = game.phase === "turn" ? game.turnOrder[game.turnIndex] : null;
-      const isMyTurn = myRole && activeRole === myRole;
-      const canSpinTurb = game.phase === "turbulence" && (isHost || myRole === game.turnOrder[0]);
+      const effectiveController = getEffectiveControllerRole(game, activeRole);
+      const isMyTurn = myRole && effectiveController === myRole;
+      const canSpinTurb = game.phase === "turbulence" && (isHost || myRole === getEffectiveControllerRole(game, game.turnOrder[0]));
       const elapsedStr = formatElapsed(game.startedAt, game.endedAt);
       const totalTurns = game.totalTurns || 1;
+      const maxFuel = Math.max(4, Math.min(12, Number(game.config.maxFuelRoll) || 4));
       const activeFlagsText = [
+        maxFuel > 4 ? `⛽燃油上限:${maxFuel}` : null,
         game.config.flowIntoSingularity ? "🌊可沖上特異點" : null,
         game.config.singularityNormalAfterGoal ? "🔄目標後特異點正常化" : null
       ].filter(Boolean).join(" ｜ ") || "標準 v1 規則";
+      const activeDisplayLabel = game.phase === "turbulence"
+        ? "🌀 時空紊亂"
+        : (effectiveController !== activeRole
+            ? `${ROLE_META[effectiveController].label}(接管助手)`
+            : ROLE_META[activeRole].label);
 
       const mapWindowHtml = renderVerticalMapWindow(room, game, isHost);
       const futureBannerFull = renderTeamPanel(room, game, "future", myRole, activeRole, false);
@@ -2161,7 +2449,7 @@
                 <span class="w95-term px-2 font-pixel-num" style="padding:4px 8px; font-size:11px; color:#ffea00;">ROUND ${String(game.round).padStart(2, "0")}</span>
                 <span class="w95-term px-2 font-bold" style="padding:4px 8px;">總行動回合：第 ${totalTurns} 回合</span>
                 <span class="w95-term px-2 font-pixel-num" style="padding:4px 8px; font-size:10px;">TIME <span class="js-elapsed-clock">${elapsedStr}</span></span>
-                <span class="w95-sunken font-bold" style="padding:3px 8px;">目前階段：<b style="color:#9e3b00;">${game.phase === "turbulence" ? "🌀 時空紊亂" : ROLE_META[activeRole].label}</b> (${game.phase === "turbulence" ? "紊亂" : `${game.turnIndex + 1}/4`})</span>
+                <span class="w95-sunken font-bold" style="padding:3px 8px;">目前階段：<b style="color:#9e3b00;">${activeDisplayLabel}</b> (${game.phase === "turbulence" ? "紊亂" : `${game.turnIndex + 1}/4`})</span>
               </div>
               <div class="flex items-center gap-2">
                 <span class="w95-sunken font-bold" style="padding:3px 8px; color:#0a4f42;">⚙️ ${activeFlagsText}</span>
@@ -2190,10 +2478,10 @@
               <span class="font-pixel-num" style="font-size:10px;">⏱<span class="js-elapsed-clock">${elapsedStr}</span></span>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-1">
-              <div>目前：<b style="color:#9e3b00;">${game.phase === "turbulence" ? "🌀 時空紊亂" : ROLE_META[activeRole].label}</b></div>
+              <div>目前：<b style="color:#9e3b00;">${activeDisplayLabel}</b></div>
               <div>你：<b>${myRole ? ROLE_META[myRole].label : "觀戰"}</b></div>
             </div>
-            ${(game.config.flowIntoSingularity || game.config.singularityNormalAfterGoal) ? `
+            ${(maxFuel > 4 || game.config.flowIntoSingularity || game.config.singularityNormalAfterGoal) ? `
               <div style="font-size:11px; color:#0a4f42; font-weight:700;">⚙️ ${activeFlagsText}</div>
             ` : ""}
           </div>
@@ -2305,6 +2593,7 @@
     function renderMapRow(game, idx) {
       const tile = game.board[idx];
       const hasRift = tile.rifts.length > 0;
+      const hasInitRift = tile.rifts.includes("initial_rift");
       const nextRift = idx < 13 && game.board[idx + 1].rifts.length > 0;
       const chain = hasRift ? getRiftChainLengthAt(game.board, idx) : 0;
       const cost = hasRift ? getExitFuelCost(game, idx, null) : 1;
@@ -2345,7 +2634,7 @@
             ${hasRift ? PIXEL_ICONS.riftCrack : ""}
             <div style="position:relative; z-index:4; display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
               ${label ? `<span class="font-bold text-xs">${label}</span>` : ""}
-              ${hasRift ? `<span style="background:#000000; color:#ea80fc; border:1px solid #d500f9; padding:1px 4px; font-size:11px; font-weight:700;">⚡裂痕${chain > 1 ? `×${chain}` : ""}(耗油:${cost})</span>` : ""}
+              ${hasRift ? `<span style="background:#000000; color:#ea80fc; border:1px solid #d500f9; padding:1px 4px; font-size:11px; font-weight:700;">${hasInitRift ? "🌀初始裂痕" : "⚡裂痕"}${chain > 1 ? `×${chain}` : ""}(耗油:${cost})</span>` : ""}
               ${tile.startProtectionTeam ? `<span style="background:#071f1a; color:#4dff91; padding:1px 4px; font-size:10px;">🛡️開局保護</span>` : ""}
             </div>
             <div style="position:relative; z-index:4; display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
@@ -2395,30 +2684,31 @@
               </div>
               <div>
                 <span class="pawn-chip ${ROLE_META[astId].chipClass}">${ROLE_META[astId].label}</span>
-                <b>${escapeHtml(room.seats[astId]?.name || "")}</b>(${game.pieces[astId].exited ? "離場" : `格${String(game.pieces[astId].pos).padStart(2, "0")}`})
+                <b>${escapeHtml(room.seats[astId]?.name || "")}</b>(${t.assistantEliminated ? "🚫已淘汰" : (game.pieces[astId].exited ? "離場" : `格${String(game.pieces[astId].pos).padStart(2, "0")}`)})
               </div>
             </div>
 
             <div class="w95-sunken p-2">
               <div><b>狀態：</b>${t.objectiveDone ? "✅ 已完成特異點任務，返回起點離場！" : "⏳ 前往己方特異點"}
-                ${t.lightShieldActive ? " [🛡️光盾]" : ""}${t.efficiencyActive ? " [⚡高效能源(下次博士生效)]" : ""}${t.extraPlaysNextTurn > 0 ? ` [🍺橘牛™+${t.extraPlaysNextTurn}]` : ""}
+                ${t.assistantEliminated ? " [⚖️博士接管・單人達標]" : ""}${t.lightShieldActive ? " [🛡️光盾]" : ""}${t.efficiencyActive ? " [⚡高效能源(下次博士生效)]" : ""}${t.extraPlaysNextTurn > 0 ? ` [🍺橘牛™+${t.extraPlaysNextTurn}]` : ""}
               </div>
               <div class="mt-2">
-                <b>目標卡：</b>${canSeeGoal ? `【${OBJECTIVES[t.objective].name}】${OBJECTIVES[t.objective].desc}` : "🔒 ??? (機密)"}
+                <b>目標卡：</b>${canSeeGoal ? `【${OBJECTIVES[t.objective].name}】${OBJECTIVES[t.objective].desc}${t.assistantEliminated ? "（已改為僅需博士達標）" : ""}` : "🔒 ??? (機密)"}
               </div>
             </div>
 
             <!-- 博士可見明牌 / 蓋牌展示區 -->
             <div class="flex flex-wrap items-center gap-1">
-              <span class="font-bold">助手手牌(${t.hand.length}/5)：</span>
+              <span class="font-bold">${t.assistantEliminated ? "博士接管手牌" : "助手手牌"}(${t.hand.length}/5)：</span>
               ${t.hand.length === 0 ? `<span>無</span>` : t.hand.map((cObj) => {
-                const cMeta = game.config.cards[cObj.cardId];
-                const showFace = isViewerAst || (isViewerDoc && cObj.visibleToDoctor);
+                const cMeta = getCardMeta(game.config, cObj.cardId);
+                const showFace = isViewerAst || (isViewerDoc && (cObj.visibleToDoctor || t.assistantEliminated));
                 const animCls = cObj.uid === ui.newCardUid ? "anim-card-in" : "";
                 if (!showFace) {
                   return `<span class="card-back-pixel ${animCls}" style="padding:2px 6px; font-size:11px; font-weight:700;">[蓋牌]</span>`;
                 }
-                return `<span class="w95-sunken ${animCls}" style="padding:2px 6px; font-size:11px; font-weight:700; background:${cObj.shieldActive ? '#b3e5fc' : '#ffffff'};">${cMeta.name}${cObj.visibleToDoctor ? "(明)" : "(盲)"}</span>`;
+                const cardBg = cObj.cardId === "explore2" ? "#fff176" : (cObj.shieldActive ? "#b3e5fc" : "#ffffff");
+                return `<span class="w95-sunken ${animCls}" style="padding:2px 6px; font-size:11px; font-weight:700; background:${cardBg};">${cMeta.name}${cObj.visibleToDoctor || t.assistantEliminated ? "(明)" : "(盲)"}</span>`;
               }).join("")}
             </div>
           </div>
@@ -2446,6 +2736,14 @@
     function renderRebelBox(game, myRole) {
       if (!myRole || game.rebelRole !== myRole) return "";
       const ro = REBEL_OBJECTIVES[game.rebelObjective];
+      if (game.rebelEliminated) {
+        return `
+          <div class="w95-win mb-2" style="border-color:#808080;">
+            <div class="w95-title" style="background:#333333;"><span>🚫 你已被博士懷疑並淘汰！</span></div>
+            <div class="p-2 text-xs">你已移除場地，無法再操作並失去反叛者獲勝資格。</div>
+          </div>
+        `;
+      }
       return `
         <div class="w95-win mb-2" style="border-color:#d500f9;">
           <div class="w95-title" style="background:#4a148c;"><span>🕵️ 你的隱藏身分：反叛者！</span></div>
@@ -2464,6 +2762,7 @@
             <div class="w95-title"><span>🌀 時空紊亂階段</span></div>
             <div class="p-3 text-center flex flex-col gap-2">
               <div class="text-xs font-bold">第 ${game.round} 輪結束！目前引力波倍率：${game.turbulenceMultiplier}x</div>
+              ${game.round % 6 === 0 ? `<div class="text-xs font-bold" style="color:#6a1b9a;">🎲 本輪結束將觸發「每 6 輪初始裂痕 50% 躍遷判定」！</div>` : ""}
               <button class="w95-btn w95-btn-green w-full" onclick="window._triggerTurb()" ${!canSpinTurb ? "disabled" : ""}>
                 🎡 轉動時空紊亂轉盤！
               </button>
@@ -2475,8 +2774,25 @@
       const ts = game.turnState;
       if (ROLE_META[activeRole].type === "doc") {
         const team = ROLE_META[activeRole].team;
+        const tData = game.teams[team];
+        const astPiece = game.pieces[`${team}_ast`];
+        const maxFuel = Math.max(4, Math.min(12, Number(game.config.maxFuelRoll) || 4));
         const canUndo = isMyTurn && ts.moveStack && ts.moveStack.length > 0;
         const canEnd = isMyTurn && ts.fuelRolled !== null && !hasValidDoctorMove(game);
+        const canDoubtNow = isMyTurn && game.round > 3 && !tData.doubtUsed && !tData.assistantEliminated && !astPiece.exited;
+
+        let doubtBlock = "";
+        if (tData.assistantEliminated) {
+          doubtBlock = `<div class="w95-sunken p-2 font-bold" style="color:#4a148c;">⚖️ 已淘汰反叛者助手：博士接管全部操作且可單人達標！</div>`;
+        } else if (tData.doubtUsed) {
+          doubtBlock = `<div class="w95-sunken p-2" style="color:#555;">🔍 本局已使用過「懷疑」技能（助手為清白）。</div>`;
+        } else {
+          doubtBlock = `
+            <button class="w95-btn w-full text-xs" style="${canDoubtNow ? 'background:#4a148c; color:#ffffff; border-top-color:#ea80fc; border-left-color:#ea80fc;' : ''}" onclick="window._openDoubtConfirm()" ${!canDoubtNow ? "disabled" : ""}>
+              ${game.round <= 3 ? `🔍 懷疑助手 (第 4 輪解鎖，剩 ${4 - game.round} 輪)` : "🔍 發動博士技能：懷疑助手 (查驗反叛者)"}
+            </button>
+          `;
+        }
 
         return `
           <div class="w95-win">
@@ -2486,16 +2802,20 @@
             </div>
             <div class="p-2 flex flex-col gap-2 text-xs">
               <div class="w95-term p-2">
-                ${ts.sameTileAtStart ? "✓ 開局同格：可自由分配兩顆棋子燃料" : "⚠ 開局不同格：本回合僅能移動單一棋子"}
-                ${game.teams[team].efficiencyActive ? `<div style="color:#ffea00; margin-top:4px;">⚡ 高效能源生效中：本回合移出時空裂痕免額外燃料！</div>` : ""}
+                ${tData.assistantEliminated
+                  ? "⚖️ 博士獨行模式：接管助手權限，僅移動博士棋"
+                  : (ts.sameTileAtStart ? "✓ 開局同格：可自由分配兩顆棋子，且燃料數 +1！" : "⚠ 開局不同格：本回合僅能移動單一棋子")}
+                ${tData.efficiencyActive ? `<div style="color:#ffea00; margin-top:4px;">⚡ 高效能源生效中：本回合移出時空裂痕免額外燃料！</div>` : ""}
               </div>
+              ${doubtBlock}
               ${ts.fuelRolled === null ? `
                 <button class="w95-btn w95-btn-green w-full" onclick="window._spinDoc()" ${!isMyTurn ? "disabled" : ""}>
-                  🎡 轉動轉盤 (決定 1~4 燃料)
+                  🎡 轉動轉盤 (決定 1~${maxFuel} 燃料${ts.sameTileAtStart ? "，同格+1" : ""})
                 </button>
               ` : `
                 ${[`${team}_doc`, `${team}_ast`].map((pid) => {
                   const p = game.pieces[pid];
+                  if (pid.endsWith("_ast") && tData.assistantEliminated) return "";
                   const m = ROLE_META[pid];
                   const cost = p.exited ? 0 : getExitFuelCost(game, p.pos, team);
                   const last = ts.moveStack.length > 0 ? ts.moveStack[ts.moveStack.length - 1] : null;
@@ -2534,13 +2854,15 @@
         `;
       }
 
+      const astTeam = ROLE_META[activeRole].team;
+      const isTakeover = !!game.teams[astTeam].assistantEliminated;
       return `
         <div class="w95-win">
-          <div class="w95-title"><span>🕹️ 助手行動：${ROLE_META[activeRole].label}</span></div>
+          <div class="w95-title"><span>🕹️ ${isTakeover ? `博士接管助手行動：${ROLE_META[`${astTeam}_doc`].label}` : `助手行動：${ROLE_META[activeRole].label}`}</span></div>
           <div class="p-2 text-xs flex flex-col gap-2">
             <div>出牌進度：<b>${ts.playsUsed} / ${ts.maxPlays}</b></div>
             <button class="w95-btn w95-btn-green w-full" onclick="window._endAst()" ${!isMyTurn ? "disabled" : ""}>
-              ✅ 結束助手回合
+              ✅ 結束${isTakeover ? "接管" : "助手"}回合
             </button>
           </div>
         </div>
@@ -2550,9 +2872,14 @@
     function renderHandAndShopWindow(game, myRole, activeRole, isMyTurn) {
       const myTeam = myRole ? ROLE_META[myRole].team : "future";
       const isAstTurn = game.phase === "turn" && ROLE_META[activeRole].type === "ast";
-      const canActAst = isMyTurn && isAstTurn;
       const t = game.teams[myTeam];
+      const canOperateHand = myRole && (
+        (ROLE_META[myRole].type === "ast" && !t.assistantEliminated) ||
+        (ROLE_META[myRole].type === "doc" && t.assistantEliminated)
+      );
+      const canActAst = isMyTurn && isAstTurn && canOperateHand;
       const expPrice = game.config.cards.explore.price;
+      const exploreInDeck = game.deck.filter((c) => c === "explore").length;
 
       return `
         <div class="w95-win">
@@ -2563,16 +2890,21 @@
           <div class="p-2 flex flex-col gap-2 text-xs">
             <!-- 卡牌商店 -->
             <div class="w95-sunken p-2 flex flex-col gap-2">
-              <div class="font-bold">🛒 獨立卡牌商店 (購買後立即補牌)</div>
+              <div class="flex justify-between items-center font-bold">
+                <span>🛒 獨立卡牌商店 (嚴格從牌庫扣張)</span>
+                <span style="font-size:11px; color:#0a4f42;">牌庫探勘:${exploreInDeck}</span>
+              </div>
               <div class="grid-3">
                 <div class="w95-win p-1 text-center flex flex-col justify-between gap-1 ${ui.shopRefillSlot === 'fixedExplore' ? 'anim-shop-refill' : ''}">
                   <div class="font-bold">探勘</div>
                   <div style="font-size:10px;">限購1張</div>
-                  <button class="w95-btn w95-btn-green w-full" style="min-height:28px; font-size:11px;" onclick="window._buyShop('fixedExplore')" ${!canActAst || t.shop.fixedExploreBought || t.money < expPrice ? "disabled" : ""}>
-                    ${t.shop.fixedExploreBought ? "已售" : `$${expPrice}`}
+                  <button class="w95-btn w95-btn-green w-full" style="min-height:28px; font-size:11px;" onclick="window._buyShop('fixedExplore')" ${!canActAst || t.shop.fixedExploreBought || exploreInDeck === 0 || t.money < expPrice ? "disabled" : ""}>
+                    ${t.shop.fixedExploreBought ? "已售" : (exploreInDeck === 0 ? "無庫存" : `$${expPrice}`)}
                   </button>
                 </div>
-                ${t.shop.randomSlots.map((cid, idx) => {
+                ${t.shop.randomSlots.length === 0 ? `
+                  <div class="w95-win p-1 text-center flex items-center justify-center" style="grid-column: span 2; color:#666;">牌庫已抽空</div>
+                ` : t.shop.randomSlots.map((cid, idx) => {
                   const price = game.config.cards[cid].price;
                   return `
                     <div class="w95-win p-1 text-center flex flex-col justify-between gap-1 ${ui.shopRefillSlot === idx ? 'anim-shop-refill' : ''}">
@@ -2587,18 +2919,19 @@
               </div>
             </div>
 
-            <!-- 助手手牌操作區 -->
-            ${myRole && ROLE_META[myRole].type === "ast" ? `
+            <!-- 助手（或已接管之博士）手牌操作區 -->
+            ${canOperateHand ? `
               <div class="flex flex-col gap-1">
                 <div class="flex justify-between items-center font-bold">
-                  <span>我的策略手牌 (${t.hand.length}/5)</span>
+                  <span>${t.assistantEliminated ? "博士接管策略手牌" : "我的策略手牌"} (${t.hand.length}/5)</span>
                   ${canActAst ? `<button class="w95-btn w95-btn-green" style="min-height:26px; font-size:11px;" onclick="window._endAst()">結束回合</button>` : ""}
                 </div>
                 ${t.hand.map((cObj, idx) => {
-                  const cCfg = game.config.cards[cObj.cardId];
+                  const cCfg = getCardMeta(game.config, cObj.cardId);
                   const anim = cObj.uid === ui.newCardUid ? "anim-card-in" : "";
+                  const isStar = cObj.cardId === "explore2";
                   return `
-                    <div class="w95-sunken p-2 flex items-center justify-between gap-2 ${anim}">
+                    <div class="w95-sunken p-2 flex items-center justify-between gap-2 ${anim}" style="${isStar ? 'background:#fffde7; border-color:#ff6a00;' : ''}">
                       <div style="min-width:0;">
                         <div class="font-bold">${cCfg.name} ${cObj.shieldActive ? "🛡️" : ""}</div>
                         <div style="font-size:11px; color:#333;">${cCfg.desc}</div>
@@ -2610,17 +2943,18 @@
                   `;
                 }).join("")}
               </div>
-            ` : `<div class="w95-sunken p-2 text-center">只有助手能操作手牌與購買商店；博士可在上下隊伍欄檢視同格明牌與蓋牌。</div>`}
+            ` : `<div class="w95-sunken p-2 text-center">${t.assistantEliminated ? "此助手已被博士淘汰，操作權限已由博士接管。" : "只有助手能操作手牌與購買商店；博士可在上下隊伍欄檢視同格明牌與蓋牌。"}</div>`}
           </div>
         </div>
       `;
     }
 
     function renderLogWindow(game, isHost) {
+      const expLeft = game.deck.filter((c) => c === "explore").length;
       return `
         <div class="w95-win">
           <div class="w95-title">
-            <span>📜 系統終端戰報 (牌庫:${game.deck.length})</span>
+            <span>📜 終端戰報 (牌庫:${game.deck.length}/探勘:${expLeft} | 棄牌:${game.discardPile.length})</span>
             ${isHost ? `<button class="w95-btn" style="min-height:20px; padding:1px 6px; font-size:10px;" onclick="window._returnLobby()">回大廳</button>` : ""}
           </div>
           <div class="p-2">
@@ -2662,7 +2996,8 @@
       if (room && room.status === "playing" && room.game) {
         const game = room.game;
         const activeRole = game.phase === "turn" ? game.turnOrder[game.turnIndex] : null;
-        const isMyTurn = myRole && activeRole === myRole;
+        const effectiveController = getEffectiveControllerRole(game, activeRole);
+        const isMyTurn = myRole && effectiveController === myRole;
         const mapAlert = (isMyTurn && ROLE_META[activeRole].type === "doc") || ui.selectingMissile || game.phase === "turbulence";
         const handAlert = isMyTurn && ROLE_META[activeRole].type === "ast";
 
@@ -2741,7 +3076,7 @@
         `總經過輪數：${game.round} 輪｜總個人行動回合：${game.totalTurns || 1} 回合｜耗時：${formatElapsed(game.startedAt, game.endedAt)}`,
         `未來組目標(${OBJECTIVES[game.teams.future.objective].name})：${fGoal}`,
         `過去組目標(${OBJECTIVES[game.teams.past.objective].name})：${pGoal}`,
-        `加速開關：地圖流動沖上特異點[${game.config.flowIntoSingularity ? "開" : "關"}] / 目標後特異點正常化[${game.config.singularityNormalAfterGoal ? "開" : "關"}]`
+        `平衡參數：燃油上限[${game.config.maxFuelRoll || 4}] / 牌庫重洗[${game.config.reshuffleDiscardWhenEmpty ? "開" : "關"}] / 流動沖上特異點[${game.config.flowIntoSingularity ? "開" : "關"}] / 目標後特異點正常化[${game.config.singularityNormalAfterGoal ? "開" : "關"}]`
       ].join("\n");
     }
 
@@ -2756,7 +3091,11 @@
           items: [
             {
               id: "explore",
-              effect: (c, d) => `直接賺取 ${fmtValBadge(c.gain, d.gain, "$")}（停在時空裂痕上不可用）。`
+              effect: (c, d) => `直接賺取 ${fmtValBadge(c.gain, d.gain, "$")}（停在時空裂痕上不可用）。手牌集滿 3 張探勘時，自動捨去並合成「★★ 2星探勘」！`
+            },
+            {
+              id: "explore2",
+              effect: () => `【合成卡】由 3 張探勘自動合成：直接賺取 ${fmtValBadge(cfg.explore2Gain ?? 50, v1.explore2Gain, "$")}，且在時空裂痕上也能正常使用！`
             },
             {
               id: "futureLoan",
@@ -2802,8 +3141,9 @@
 
           <div class="w95-sunken p-2 flex flex-col gap-1">
             <div class="font-bold text-sm" style="color:#0a4f42;">1. 🗣角色分工：</div>
-            <div>• <b>🧐博士＝負責開時光機：</b>用轉盤決定 1~4 步前進。回合開始與助手<b>同格</b>時可拆開移動兩顆棋子；<b>分開</b>時只能挑一顆動。</div>
-            <div>• <b>🤓助手＝賺錢、買牌、出牌：</b>回合開始拿 1 張探勘，每回合最多出 2 張牌，可隨時在自家商店買牌。手牌上限 5 張，多出棄掉換 ${fmtValBadge(cfg.discardReward, v1.discardReward, "$")}。</div>
+            <div>• <b>🧐博士＝負責開時光機：</b>用轉盤決定 1~${fmtValBadge(cfg.maxFuelRoll ?? 4, v1.maxFuelRoll)} 步前進。回合開始與助手<b>同格</b>時可拆開移動兩顆棋子，且<b>燃料數 +1</b>；<b>分開</b>時只能挑一顆動。</div>
+            <div>• <b>⚖️博士「懷疑」技能：</b>開局 3 輪後（第 4 輪起）可用！若助手是反叛者則直接淘汰，博士接管助手所有功能且所有目標改為只需博士達標；若誤疑清白助手，助手腳下會生成 1 個時空裂痕。</div>
+            <div>• <b>🤓助手＝賺錢、買牌、出牌：</b>回合開始從牌庫拿 1 張探勘（嚴格抽一張少一張），每回合最多出 2 張牌，可隨時在自家商店買牌。集滿 3 張探勘自動合成「★★ 2星探勘」（裂痕可用 / ${fmtValBadge(cfg.explore2Gain ?? 50, v1.explore2Gain, "$")}）。手牌上限 5 張，多出棄掉換 ${fmtValBadge(cfg.discardReward, v1.discardReward, "$")}。</div>
             <div>• <b>情報差：</b>跟博士站同格時，助手新拿的牌博士看得到；分開就變蓋牌，只能聽助手口頭報牌</div>
             <div>• <b>四人都動完後觸發時空紊亂🌀：</b>轉盤決定第 02~12 格向未來或過去滑動 1~2 格，博士和助手也會跟著地板滑動並循環繞回另一端；僅<b>起點格(06/08)</b>與<b>特異點(01/13)</b>固定不動。</div>
           </div>
@@ -2811,17 +3151,13 @@
           <div class="w95-sunken p-2 flex flex-col gap-1">
             <div class="font-bold text-sm" style="color:#4a148c;">2. 特殊格子</div>
             <div>• <b>特異點：</b>踩上去會鎖定不隨地圖滑動；達成己方目標卡條件後即可掉頭返航。</div>
-            <div>• <b>時空裂痕：</b>是壞掉的時間，踩進去沒事，但<b>移出需多花燃料</b>且站上面不能用「探勘」；相鄰串聯會疊加額外耗油（上限 +${fmtValBadge(cfg.riftChainCap, v1.riftChainCap)} 油）。</div>
+            <div>• <b>時空裂痕：</b>踩進去沒事，但<b>移出需多花燃料</b>且站上面不能用普通「探勘」（可用 2星探勘）；相鄰串聯會疊加額外耗油（上限 +${fmtValBadge(cfg.riftChainCap, v1.riftChainCap)} 油）。<b>開局隨機的 2 格初始裂痕不會相鄰，且每 6 輪各有 50% 機率再隨機一次位置！</b></div>
           </div>
 
           <div class="w95-sunken p-2 flex flex-col gap-1">
-            <div class="font-bold text-sm" style="color:#9e3b00;">3. 陣營目標卡 & 反叛者單勝條件</div>
-            <div>• <b>陣營目標（開局抽 1 張）：</b>尋求方法（同在特異點用 2 次探勘）／抹除可能（同在特異點炸該特異點）／人理修復（博士在特異點用重構）／觸碰（助手在特異點用你好β）。</div>
-            <div>• <b>反叛者（不知己方目標，開局密抽 1 張）：</b>串聯 ${fmtValBadge(cfg.destroyRiftCount, v1.destroyRiftCount)} 格裂痕 ／ 引力波達 ${fmtValBadge(cfg.blackholeMult, v1.blackholeMult, "", "x")} ／ 持有 ≥ ${fmtValBadge(cfg.egoismMoney, v1.egoismMoney, "$")} 撐過 ${fmtValBadge(cfg.egoismRounds, v1.egoismRounds)} 回合。</div>
-          </div>
-
-          <div class="w95-sunken p-2 flex flex-col gap-1">
-            <div class="font-bold text-sm" style="color:#002b80;">4. 🚀 本局加速實驗開關狀態</div>
+            <div class="font-bold text-sm" style="color:#002b80;">4. 🚀 本局加速實驗開關與牌庫狀態</div>
+            <div>• 燃油轉盤上限：1 ~ ${fmtValBadge(cfg.maxFuelRoll ?? 4, v1.maxFuelRoll)} 步（同格再 +1）</div>
+            <div>• 牌庫抽空重洗棄牌堆：${fmtBoolBadge(cfg.reshuffleDiscardWhenEmpty, v1.reshuffleDiscardWhenEmpty)}</div>
             <div>• 地圖流動可沖上特異點：${fmtBoolBadge(cfg.flowIntoSingularity, v1.flowIntoSingularity)}</div>
             <div>• 完成目標後特異點變正常格：${fmtBoolBadge(cfg.singularityNormalAfterGoal, v1.singularityNormalAfterGoal)}</div>
           </div>
@@ -2839,6 +3175,17 @@
             <div class="w95-sunken p-2 flex flex-col gap-1">
               <div class="font-bold text-sm" style="color:${grp.color}; border-bottom:1px solid #808080; padding-bottom:2px;">${grp.title}</div>
               ${grp.items.map((item) => {
+                if (item.id === "explore2") {
+                  return `
+                    <div style="background:#fffde7; border:1px solid #ff6a00; padding:5px 7px;">
+                      <div class="flex flex-wrap items-center justify-between gap-1">
+                        <span class="font-bold text-sm">★★ 2星探勘</span>
+                        <span>3 張探勘自動合成 ｜ 收益 ${fmtValBadge(cfg.explore2Gain ?? 50, v1.explore2Gain, "$")}</span>
+                      </div>
+                      <div style="margin-top:2px; color:#222;">${item.effect()}</div>
+                    </div>
+                  `;
+                }
                 const c = cfg.cards[item.id];
                 const d = v1.cards[item.id];
                 return `
@@ -2859,7 +3206,10 @@
           <div class="w95-sunken p-2">
             <div class="font-bold mb-1">⚙️ 本局全域平衡參數速查</div>
             <div class="grid-2" style="gap:4px;">
+              <div>燃油轉盤上限：${fmtValBadge(cfg.maxFuelRoll ?? 4, v1.maxFuelRoll, "1~", "步")}</div>
+              <div>牌庫抽空重洗：${fmtBoolBadge(cfg.reshuffleDiscardWhenEmpty, v1.reshuffleDiscardWhenEmpty)}</div>
               <div>棄牌收益：${fmtValBadge(cfg.discardReward, v1.discardReward, "$")}</div>
+              <div>2星探勘收益：${fmtValBadge(cfg.explore2Gain ?? 50, v1.explore2Gain, "$")}</div>
               <div>反叛機率：${fmtValBadge(cfg.rebelChance, v1.rebelChance, "", "%")}</div>
               <div>裂痕耗油上限：+${fmtValBadge(cfg.riftChainCap, v1.riftChainCap)}</div>
               <div>摧毀裂痕數：${fmtValBadge(cfg.destroyRiftCount, v1.destroyRiftCount)} 格</div>
@@ -2909,6 +3259,36 @@
       const room = ui.roomData;
       const game = room?.game;
 
+      if (ui.activeModal === "doubt_confirm" && game && game.turnState) {
+        const team = ROLE_META[game.turnState.role].team;
+        const astLabel = ROLE_META[`${team}_ast`].label;
+        const astPos = game.pieces[`${team}_ast`].pos;
+        root.innerHTML = `
+          <div style="position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:212; display:flex; align-items:center; justify-content:center; padding:12px;">
+            <div class="w95-win" style="width:100%; max-width:420px;">
+              <div class="w95-title" style="background:#4a148c;">
+                <span>⚖️ 確認發動博士技能：懷疑助手</span>
+                <button class="w95-btn" style="min-height:22px; padding:0 6px; font-size:11px;" onclick="window._closeModal()">×</button>
+              </div>
+              <div class="p-3 flex flex-col gap-2 text-xs">
+                <div class="w95-term p-2">
+                  確定要懷疑 <b>${astLabel}</b>（目前位於第 ${String(astPos).padStart(2, "0")} 格）嗎？本局僅可發動一次！
+                </div>
+                <div class="w95-sunken p-2 flex flex-col gap-1">
+                  <div>• <b>若助手是反叛者：</b>立即淘汰並移除場地，博士接管助手全部操作功能，且所有目標改為只需博士即可達成！</div>
+                  <div>• <b>若助手不是反叛者：</b>第 ${String(astPos).padStart(2, "0")} 格立即生成 1 個紫色時空裂痕！</div>
+                </div>
+                <div class="grid-2 mt-1">
+                  <button class="w95-btn w-full" style="background:#4a148c; color:#ffffff; border-top-color:#ea80fc; border-left-color:#ea80fc;" onclick="window._confirmDoubt()">⚖️ 確定懷疑</button>
+                  <button class="w95-btn w-full" onclick="window._closeModal()">取消</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
       if (ui.activeModal === "discard" && game && game.turnState) {
         const team = ROLE_META[game.turnState.role].team;
         const t = game.teams[team];
@@ -2926,7 +3306,7 @@
                   ${t.hand.map((cObj, idx) => `
                     <div class="w95-sunken p-2 flex items-center justify-between gap-2">
                       <div>
-                        <b>${game.config.cards[cObj.cardId].name}</b> ${cObj.shieldActive ? "🛡️(生效中)" : ""}
+                        <b>${getCardMeta(game.config, cObj.cardId).name}</b> ${cObj.shieldActive ? "🛡️(生效中)" : ""}
                       </div>
                       <button class="w95-btn w95-btn-future" style="min-height:28px; font-size:11px;" onclick="window._discardCard(${idx})">
                         棄牌 (+$${reward})
@@ -2986,8 +3366,15 @@
                   </div>
                   <div class="mt-1">• 未來組目標達標：<b>${fGoal}</b></div>
                   <div>• 過去組目標達標：<b>${pGoal}</b></div>
-                  <div>• 加速開關：流動沖上特異點 <b>[${game.config.flowIntoSingularity ? "開" : "關"}]</b> ｜ 目標後特異點正常化 <b>[${game.config.singularityNormalAfterGoal ? "開" : "關"}]</b></div>
+                  <div>• 參數：燃油上限 <b>[1~${game.config.maxFuelRoll || 4}]</b> ｜ 流動沖上特異點 <b>[${game.config.flowIntoSingularity ? "開" : "關"}]</b> ｜ 目標後特異點正常化 <b>[${game.config.singularityNormalAfterGoal ? "開" : "關"}]</b></div>
                   <button class="w95-btn w-full mt-1" onclick="window._copyStats()">📋 一鍵複製本局測試數據（貼入報告）</button>
+                </div>
+
+                <div class="w95-sunken p-2 flex flex-col gap-1">
+                  <div class="font-bold">🔍 本局機密揭曉</div>
+                  <div>• 未來組目標：<b>${OBJECTIVES[game.teams.future.objective].name}</b></div>
+                  <div>• 過去組目標：<b>${OBJECTIVES[game.teams.past.objective].name}</b></div>
+                  <div>• 隱藏反叛者：<b>${game.rebelRole ? `${ROLE_META[game.rebelRole].label}（${REBEL_OBJECTIVES[game.rebelObjective].name}）${game.rebelEliminated ? " — 已遭博士淘汰" : ""}` : "本局無反叛者"}</b></div>
                 </div>
 
                 <div class="w95-sunken p-2 flex flex-col gap-1">
@@ -3053,6 +3440,8 @@
     window._returnLobby = () => returnToLobby();
 
     window._spinDoc = () => spinDoctorWheel();
+    window._openDoubtConfirm = () => { ui.activeModal = "doubt_confirm"; render(); };
+    window._confirmDoubt = () => useDoctorDoubt();
     window._movePiece = (pid, dir) => movePiece(pid, dir);
     window._undoDoc = () => undoDoctorStep();
     window._resetDoc = () => resetDoctorMoves();
